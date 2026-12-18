@@ -9,7 +9,7 @@ footer{bottom:calc(21px + env(safe-area-inset-bottom));width:min(94%,660px);poin
 @media(max-height:520px){header{top:9px;width:94%;align-items:flex-start}h1{font-size:22px}#sub,footer p{display:none}footer{bottom:6px;display:flex;align-items:center;justify-content:center;gap:20px}.more{margin:0;gap:11px}#buildings{width:min(58vw,400px);gap:5px}#buildings img{display:none}#buildings button{font-size:14px;height:40px;width:auto;background:#ffffff90;border-radius:20px;padding-inline:10px}#buildings button[aria-pressed=true]{background:#272726;color:white}}
 </style>
 <script type="importmap">{"imports":{"three":"../walk/three-08fd7545d13d.js","orb":"../walk/orb-80efaadea4f8.js","loader":"../walk/loader-4531e53f1071.js","bgu":"../walk/bgu-c25b7930e570.js"}}</script>
-<script src="../places.js"></script><script src="size.js?v=9"></script>
+<script src="../places.js"></script><script src="size.js?v=361"></script>
 </head>
 <body>
 <header><a href="../" aria-label="首页" title="首页"><svg viewBox="0 0 24 24"><path d="m3 10 9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg></a><div><h1 id="name">曲园十二月</h1><div id="sub">建筑环览</div></div><button id="reset" type="button" aria-label="重置视角" title="重置视角"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 .6 6"/></svg></button></header>
@@ -19,5 +19,5 @@ footer{bottom:calc(21px + env(safe-area-inset-bottom));width:min(94%,660px);poin
 <script>
 window.failed=function(){document.getElementById('notice').hidden=false;document.getElementById('status').textContent='未能加载三维画面，请换用系统浏览器，或直接看建筑图集。';document.getElementById('retry').hidden=false;document.getElementById('bar').hidden=true}
 if(!HTMLScriptElement.supports?.('importmap')||!window.DecompressionStream)window.failed()
-else import('./app.js?v=320').catch(e=>{console.error(e);window.failed()})
+else import('./app.js?v=361').catch(e=>{console.error(e);window.failed()})
 </script></body></html>

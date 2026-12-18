@@ -350,7 +350,7 @@ const stream=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const skies=[], cluster=[], canopy=[]
 let skyBusy=false,didRun=false
 const sceneFiles={
- s:'../lite/s.bin',central:'../lite/central.bin?v=9',arcade:'../lite/arcade.bin',
+ s:'../lite/s.bin',central:'../lite/central.bin?v=361',arcade:'../lite/arcade.bin',
  library:'../lite/library.bin',east:'../lite/east.bin'
 }
 async function compressed(file){
@@ -504,7 +504,7 @@ async function workshop(name){
  trees=[]
  // Only this building, its own garden and the surface actually visible here.
  const order=[name,'surface','court-base',...(name==='s'?['plaza','swalk']:name==='east'?['eastwalk']:['yard','wintergreen'])]
- const files={...sceneFiles,surface:name+'-nav.bin?v=32',yard:name+'-yard.bin?v=32',wintergreen:name+'-trees.bin?v=32','court-base':'court-base.bin?v=32'}
+ const files={...sceneFiles,surface:name+'-nav.bin?v=361',yard:name+'-yard.bin?v=32',wintergreen:name+'-trees.bin?v=32','court-base':'court-base.bin?v=32'}
  const items=new Map()
  const density=compressed(name+'-lod.bin?v=34').catch(()=>null)
  let index=0,ready=0

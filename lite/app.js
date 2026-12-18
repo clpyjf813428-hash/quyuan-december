@@ -81,7 +81,7 @@ async function change(next){
  $('#notice').hidden=false;$('#retry').hidden=true;$('#bar').hidden=false;$('#bar div').style.width='8%'
  $('#status').textContent='载入'+c.title+' · '+(compressed/1e6).toFixed(1)+' MB'
  dispose(current);current=null;gl.dataset.active='';renderer.clear()
- const res=await fetch(key+'.bin?v=320',{signal:request.signal})
+ const res=await fetch(key+'.bin?v=361',{signal:request.signal})
  if(!res.ok)throw Error(res.status)
  const payload=await res.blob()
  if(seq!==nonce)return
