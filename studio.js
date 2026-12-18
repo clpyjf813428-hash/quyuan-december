@@ -34,12 +34,13 @@ if(mobile){
  document.addEventListener('click',e=>{
   const a=e.target.closest('a');if(!a||a.id==='fullTrip'||e.ctrlKey||e.metaKey||e.defaultPrevented)return
   const href=a.getAttribute('href')
-  if(a.id==='explore'&&!navigator.connection?.saveData)return
+  const fine=href?.includes('fine=1');if((a.id==='explore'||fine)&&!navigator.connection?.saveData)return
   if(!/^campus\/(?:\?.*)?$/.test(href))return
   e.preventDefault()
   $('dialog[open]')?.close()
   $('#fullTrip').href=href
-  $('#fullTrip').textContent=href.includes('blocks=')?'进入方块校园':href.includes('story=')?'走一段放学路':'进入全校漫游'
+  $('#tripText').textContent=fine?'行走时自动加载附近的精细楼体，图书馆约 20 MB，其余每栋约 9～11 MB。建议连接无线网络后进入。':'进入后可点「快跑」加速。手机默认均衡画质，点「均衡」可切换到高清。流量有限时，也可以先看平面图。'
+  $('#fullTrip').textContent=fine?'进入最高精度漫游':href.includes('blocks=')?'进入方块校园':href.includes('story=')?'走一段放学路':'进入全校漫游'
   openBox('#trip')
  })
 }

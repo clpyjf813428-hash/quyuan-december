@@ -680,7 +680,55 @@ footer a:hover{text-decoration:underline}
 
   
 
-<link rel="stylesheet" href="../pace.css?v=1"><script defer src="../pace.js?v=1"></script></head>
+<link rel="stylesheet" href="../pace.css?v=1"><script defer src="../pace.js?v=1"></script><style>
+#reader{--ivory:#fff9ed;--sun:#ffda91;--ink:#162d32;font:500 14px/1.55 "Microsoft YaHei UI",sans-serif;color:var(--ivory);pointer-events:none;position:fixed;inset:0;z-index:28}
+#reader [hidden],#reader[hidden],body.reading #walkUI,body.reading .back-index,body.reading #sprint,body.reading .backTop,body.instudy #walkTip,body.instudy #district,body.instudy #walkStory,body.instudy #walkBlocks{display:none!important}
+#reader button,#reader section,#reader #desk{pointer-events:auto}
+#reader button{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #ffffff21;cursor:pointer;border-radius:14px;padding:11px 15px;background:#ffffff0e;color:inherit;font:inherit;line-height:1.33;min-height:40px;white-space:nowrap;transition:background .17s}
+#reader button:hover{background:#ffffff27}#reader button:focus-visible{outline:2px solid var(--sun)}
+#reader #roomOpen,#reader #roomUse,#rToast,#roomMenu,#desk{background:#11272eee;box-shadow:0 8px 38px #09161f33;backdrop-filter:blur(18px);border:1px solid #ffffff26;border-radius:18px}
+#reader #roomOpen,#reader #roomUse,#rToast{position:absolute;left:50%;transform:translateX(-50%);border-radius:32px;font-weight:600}
+#reader #roomOpen{top:24px;color:#ffdfaa;padding:12px 23px}
+#reader #roomUse{bottom:112px;padding:13px 26px}
+#reader .gold,#reader #roomUse{background:var(--sun);color:var(--ink);font-weight:700}
+#rToast{top:27%;padding:10px 24px;white-space:nowrap}
+#roomMenu{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(420px,93vw);max-height:89dvh;overflow:auto;padding:20px 22px;box-sizing:border-box}
+#roomMenu header{display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:3px;color:var(--sun)}
+#roomMenu h2{color:var(--ivory);font:600 27px/1.25 "Microsoft YaHei";margin:0 0 5px}
+#roomMenu p{color:#c0cecd;font-size:13px;margin:0 0 16px}
+#roomMenu .spots{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+#reader .spots button{flex-direction:column;align-items:flex-start;gap:4px;padding:12px;font-size:15px}
+#roomMenu small,#reader footer{font-size:11px;color:#bdcdcd}
+#reader footer{margin-top:15px;line-height:1.6}
+#roomMenu button.row{display:flex;justify-content:flex-start;gap:15px;width:100%;margin-top:6px}
+#roomMenu button.row b{color:var(--sun);font-size:20px}
+#roomMenu i{margin-left:auto;font-style:normal}
+#desk{position:absolute;bottom:max(36px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:13px 16px 16px;max-width:95vw;box-sizing:border-box}
+#reader .roomrow{display:flex;gap:6px;justify-content:center;margin-top:12px}
+#reader .roomrow button{flex:1;padding:10px 12px}
+#dial{border-radius:50%;width:108px;height:108px;background:conic-gradient(var(--sun) var(--angle),#ffffff26 0);padding:3px;margin:auto}
+#dial div{display:flex;align-items:center;justify-content:center;flex-direction:column;background:var(--ink);width:100%;height:100%;border-radius:100%}
+#dial small{color:var(--sun);font-size:11px}#dial strong{font:500 29px/1.25 Arial;font-variant-numeric:tabular-nums}
+@media(max-width:820px){#reader #roomOpen{top:calc(101px + env(safe-area-inset-top));padding:10px 16px;font-size:13px}#reader #roomUse{bottom:27%}#reader .roomrow button{font-size:13px;padding:9px 8px}#roomMenu{padding:14px}#desk{width:min(375px,95vw);bottom:22px}#reader .spots button{padding:10px}#reader .spots small{font-size:10px}}
+@media(max-width:370px){#reader #roomOpen{font-size:12px;top:147px}#reader .roomrow button{font-size:12px;padding:8px 5px}}
+@media(max-height:535px){#reader #roomOpen{top:10px}#desk{bottom:7px;padding:9px}#dial{width:85px;height:85px}#reader #roomUse{bottom:13%}}
+
+#reader footer{position:static;display:block;inset:auto;transform:none;height:auto;width:auto;max-width:none;margin:13px 0 0;padding:0;box-shadow:none;border:none;backdrop-filter:none;background:none;text-align:left;pointer-events:none}
+#reader #roomMenu{z-index:4}
+#reader #roomMenu header{position:static;border:none;box-shadow:none;background:none;transform:none;height:auto}
+body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy #walkAuto,body.instudy #walkShare,body.instudy .walk-story,body.instudy #walkUI button[aria-label*="方块"]{display:none!important}
+
+.instudy .walk-map,.instudy .walk-dock,.instudy #journey,body:has(#reader:not([hidden])) .back-index{display:none!important}
+@media(min-width:821px){body.reading #desk{left:auto;right:24px;bottom:24px;transform:none}}
+
+@media(max-width:820px){#reader #desk{width:min(94vw,350px);padding:11px 13px 13px;bottom:calc(20px + env(safe-area-inset-bottom))}
+#reader #dial{border-radius:11px;width:100%;height:36px;line-height:33px;margin:0;padding:0;background:none}
+#reader #dial div{border-radius:10px;flex-direction:row;gap:18px;background:none}
+#reader #dial small{font-size:13px}#reader #dial strong{font-size:25px}
+#reader .roomrow{margin-top:8px}#reader .roomrow button{padding:8px 6px}
+#reader #roomUse {bottom:calc(28% + env(safe-area-inset-bottom))}}
+@media(max-height:500px){body.reading #reader #desk{width:308px;right:8px;left:auto;bottom:9px;transform:none}}
+</style></head>
 
 <body>
 
@@ -1020,7 +1068,7 @@ footer a:hover{text-decoration:underline}
 
     if (location.protocol === 'file:') loadFailed('请先启动本地服务，再从浏览器访问 /viewer/。');
 
-    else import('./walk-d4429a4b554b.js?edition=361').catch(e => {
+    else import('./walk-d4429a4b554b.js?edition=384g').catch(e => {
 
       console.error(e);
 

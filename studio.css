@@ -44,3 +44,28 @@ body:has(dialog[open]){overflow:hidden}dialog{padding:0;overflow:auto;border:non
  .utils #filmBtn span{display:none}
 }
 @media(max-height:480px){.actions #explore{min-height:49px;font-size:16px;padding-inline:26px}.actions #secondary{min-height:40px}}
+
+.actions{gap:14px}
+.actions #fineExplore{min-height:67px;padding:0 31px;gap:14px;font-size:21px;letter-spacing:.06em;font-weight:680;color:#421e16;background:linear-gradient(117deg,#ffedb6,#ffcd76);border:1px solid #fff0c8;box-shadow:0 5px 24px #3a151533}
+#fineExplore svg{width:26px;height:26px}
+#fineExplore svg:last-child{width:21px;height:21px;transition:transform .2s}
+.actions #explore,.actions #secondary{min-height:46px;padding-inline:19px;gap:8px;font-size:15px;letter-spacing:.018em;font-weight:540;box-shadow:none;background:#24151360;border-color:#fffd}
+.actions #explore svg,.actions #secondary svg{width:18px;height:18px}
+@media(hover:hover){
+.actions #fineExplore:hover{background:#ffedbd}
+.actions #fineExplore:hover svg:last-child{transform:translateX(4px)}
+.actions #explore:hover,.actions #secondary:hover{background:white;color:#281816}}
+@media(max-width:785px){
+ .heroText{padding-bottom:clamp(14px,5.2svh,55px)}
+ .actions{display:grid;grid-template-columns: .92fr 1.08fr;gap:11px;width:min(100%,345px)}
+ .actions #fineExplore{grid-column:span 2;min-height:60px;font-size:20px;gap:12px;padding:0 13px}
+ .actions #explore,.actions #secondary{font-size:14px;gap:6px;padding-inline:6px;min-height:44px}
+ .actions #explore svg,.actions #secondary svg{width:16px;height:16px}
+}
+@media(max-height:510px) and (min-width:565px){
+ .heroText{padding-bottom:0}
+ .actions{display:flex;width:auto;gap:10px}
+ .actions #fineExplore{min-height:50px;font-size:17px;padding:0 15px;gap:7px}
+ .actions #explore,.actions #secondary{min-height:41px;padding:0 11px;font-size:13px}
+}
+@media(max-width:355px){.actions #explore,.actions #secondary{font-size:13px;gap:4px}.actions #fineExplore{min-height:53px;font-size:18px}}
