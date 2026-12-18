@@ -77,6 +77,10 @@ def main():
         for src in [*W.glob('*.py'),W/'signs.json',W/'placements.json',W/'reference.json',inputs/'sky.hdr']:
             if src.name!='run.py':
                 shutil.copyfile(src,out/src.name)
+        # Preserve the scope and credit notices alongside new distributions.
+        for notice in ('LICENSE', 'LICENSING.md', 'LICENSES/CC-BY-SA-4.0.txt', 'CREDITS.txt'):
+            (out/notice).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(W.parent/notice, out/notice)
         for name in ['architecture','theatre','assemble']:
             subprocess.run([sys.executable,'-B',str(out/(name+'.py'))]+([str(inputs)] if name=='assemble' else []),check=True,cwd=out)
         if args.web:

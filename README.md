@@ -1,10 +1,14 @@
 # 曲园十二月
 
-**曲阜师范大学日照校区 · 芝麻冰的个人三维复原**　[初版预览 vol0.00001](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/vol0.00001)
+**曲阜师范大学日照校区 · 芝麻冰的个人三维复原**　[初版预览 vol0.00001](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/vol0.00001-license.1)
 
-这是第一份公开工程包。文件名中的 3.1 是模型内部编号。
+这是第一份公开工程包。文件名中的 3.1 是模型内部编号。附许可版沿用初版模型，下载时请用同一发布页的校验表。
 
-[进校园走走](https://clpyjf813428-hash.github.io/quyuan-december/)　·　[从阳光会场楼底出发](https://clpyjf813428-hash.github.io/quyuan-december/campus/?v=352&spot=sun&at=-169.968,-168.683,0.035,-3.025,0.01)　·　[看 35 秒短片](https://clpyjf813428-hash.github.io/quyuan-december/assets/december-35.mp4)　·　[下载初版 vol0.00001](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/vol0.00001)
+**[自有代码 MIT](LICENSE) · [原创模型和教程 CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt) · [复用范围与署名示例](LICENSING.md)**
+
+欢迎用脚本做自己的学校，也欢迎接着改曲园。宣传片、配乐、实拍原片和导览员形象不在开放授权内。第三方内容遵循各自条款。
+
+[进校园走走](https://clpyjf813428-hash.github.io/quyuan-december/)　·　[从阳光会场楼底出发](https://clpyjf813428-hash.github.io/quyuan-december/campus/?v=352&spot=sun&at=-169.968,-168.683,0.035,-3.025,0.01)　·　[看 35 秒短片](https://clpyjf813428-hash.github.io/quyuan-december/assets/december-35.mp4)　·　[下载初版 vol0.00001](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/vol0.00001-license.1)
 
 ![日照校区三维复原九宫格。第一排为 D 楼下的平穿廊与阳光会场，末排为艺术馆门头、天窗和西北院](docs/gallery.jpg)
 
@@ -22,11 +26,11 @@
 | --- | --- |
 | 逛校园、反馈某个路口、用手机拍资料 | [给访客与创作者的教程](docs/guide.md) |
 | 让 AI 接手，按实拍改一处，再交给人验收 | [给 AI 的协作指南](AGENTS.md) |
-| 把全校导入三维软件 | [全校 GLB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001/quyuan-3.1-campus.zip) · 约 116 MB |
-| 打开带相机和贴图的 Blender 工程 | [Blender 母版](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001/quyuan-3.1-blender.zip) · 约 156 MB |
-| 单独取用楼栋、场景和检查图 | [14 份单体与局部场景](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001/quyuan-3.1-models.zip) · 约 173 MB |
-| 想离线漫步 | [离线包](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001/quyuan-3.1-offline.zip) · 约 104 MB |
-| 从 V3 基础场景重建 3.1 | [源码和输入包](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001/quyuan-3.1-rebuild.zip) · [查看源码](workflow/) |
+| 把全校导入三维软件 | [全校 GLB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001-license.1/quyuan-3.1-campus.zip) · 约 116 MB |
+| 打开带相机和贴图的 Blender 工程 | [Blender 母版](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001-license.1/quyuan-3.1-blender.zip) · 约 156 MB |
+| 单独取用楼栋、场景和检查图 | [14 份单体与局部场景](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001-license.1/quyuan-3.1-models.zip) · 约 173 MB |
+| 想离线漫步 | [离线包](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001-license.1/quyuan-3.1-offline.zip) · 约 104 MB |
+| 从 V3 基础场景重建 3.1 | [源码和输入包](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001-license.1/quyuan-3.1-rebuild.zip) · [查看源码](workflow/) |
 | 下载带「芝麻冰」署名的竖屏成片 | [1080 × 1920 MP4](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001/quyuan-december-zhimabing.mp4) |
 | 玩方块地图 | [Java 1.20.1 存档](https://clpyjf813428-hash.github.io/quyuan-december/assets/Quyuan-Rizhao-Java-1.20.1.zip) |
 
@@ -48,4 +52,4 @@ flowchart LR
 
 模型由地图、现场观察和实拍资料估绘。看台背部、未见立面和部分楼高为估算，宿舍区本轮没有补拍。请勿用作测绘、施工或现实通行依据。未经校方认证。
 
-地图数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。天空、纹理和组件署名见 [CREDITS.txt](CREDITS.txt)。仓库暂未统一指定代码与模型的开放许可。请保留各项来源说明，涉及再分发时先核对相应授权。
+地图数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。天空、纹理和组件署名见 [CREDITS.txt](CREDITS.txt)。公开分享前请看[分项许可](LICENSING.md)。[首发包](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/vol0.00001)仍可按原校验表验证，同样适用本次声明中的对应授权。

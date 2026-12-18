@@ -34,7 +34,7 @@
 
 ## 3. 首次跑通，先不编辑
 
-从 [初版发布页](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/vol0.00001) 取 `quyuan-3.1-rebuild.zip` 和 `SHA256SUMS.txt`。比对下载文件，在新目录解压。使用仓库代码时，只把包中 `inputs/` 放到同版仓库根目录。不要把大输入加入 Git。
+从 [初版发布页](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/vol0.00001-license.1) 取 `quyuan-3.1-rebuild.zip` 和 `SHA256SUMS.txt`。比对下载文件，在新目录解压。使用仓库代码时，只把包中 `inputs/` 放到同版仓库根目录。不要把大输入加入 Git。
 
 Windows PowerShell，在重建包根目录执行。已验证环境为 Python 3.12、Node.js 24 和 Blender 5.3.1。只验证 GLB 可以跳过 Node 与 Blender。
 
@@ -106,6 +106,10 @@ blender.exe -b build-change01\QFNU-Rizhao-v3.1.blend --disable-autoexec -t 4 --p
 ```
 
 发布前单独检查暂存文件、压缩包目录、署名和外部链接。只打包交付清单中的文件。这个仓库的 main 根目录同时服务 GitHub Pages，向它推送会影响访客。没有发布授权时停在本地副本。已获授权时保留上一版提交，先验发布包和页面，再公开对应的预发布版本。
+
+### 分发这份工程时
+
+先读[分项许可](LICENSING.md)。自有代码采用 MIT，原创三维造型和教程采用 CC BY-SA 4.0。交付时一并保留许可、署名和第三方声明，写明改动。不要把宣传片、配乐、导览员形象、校徽或实拍投稿当作同一许可下的素材。下载包和校验表取自同一发布页。
 
 ## 7. 迁移到另一座校园
 

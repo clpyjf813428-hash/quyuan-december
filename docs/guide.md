@@ -1,6 +1,6 @@
 # 来曲园走一趟，也可以自己做一座校园
 
-[进校园](https://clpyjf813428-hash.github.io/quyuan-december/) · [下载初版 vol0.00001](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/vol0.00001) · [给 AI 的指南](../AGENTS.md)
+[进校园](https://clpyjf813428-hash.github.io/quyuan-december/) · [下载初版 vol0.00001](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/vol0.00001-license.1) · [给 AI 的指南](../AGENTS.md) · [许可和署名示例](../LICENSING.md)
 
 **只想逛，读第一节就够。** 想让 AI 和你一起做，先试第二节。会用 Blender 或写代码的朋友，可以直接看第三、四节。
 
@@ -109,3 +109,10 @@ blender.exe -b build-first\QFNU-Rizhao-v3.1.blend --disable-autoexec -t 4 --pyth
 ---
 
 本作是个人估绘，未逐栋测量，不能作为现实路线或安全判断的依据。地图数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，其他素材见 [来源说明](../CREDITS.txt)。
+
+
+## 我可以把它用在自己的作品里吗？
+
+可以。用「一栋红楼」或建模脚本做新作品时，保留代码的 MIT 声明。直接改曲园的原创模型并分享，或改写这篇教程再发布，请写明来源和改动，按 CC BY-SA 4.0 或相应兼容条款分享。两者都允许商用。
+
+视频、音乐、导览员形象、校徽、地图和第三方素材各有边界。请先看[分项许可与可复制的署名示例](../LICENSING.md)。给项目发照片只用于建模参考，公开投稿原图需另获授权。
