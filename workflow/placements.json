@@ -1,0 +1,236 @@
+{
+  "unit": "m",
+  "apply": "Translate only. Keep the authored orientation and hierarchy.",
+  "parts": [
+    {
+      "label": "S 楼",
+      "file": "models/S.glb",
+      "group": "s",
+      "group_node": 11,
+      "anchor": 446,
+      "gltf_xyz_m": [
+        -297.238184,
+        0.0,
+        74.631052
+      ],
+      "blender_xyz_m": [
+        -297.238184,
+        -74.631052,
+        0.0
+      ],
+      "source_heading_degrees": -7,
+      "extra_rotation_degrees": 0,
+      "instances": 1490,
+      "primitives": 11853,
+      "max_matrix_residual": 0,
+      "sha256": "322d90894abe1bb9577c664c0481012a2fc861eb40c9b6af225952e22c9634dd"
+    },
+    {
+      "label": "E 楼",
+      "file": "models/E.glb",
+      "group": "e",
+      "group_node": 9,
+      "anchor": 181,
+      "gltf_xyz_m": [
+        -305.0356,
+        0.0,
+        -81.8758
+      ],
+      "blender_xyz_m": [
+        -305.0356,
+        81.8758,
+        0.0
+      ],
+      "source_heading_degrees": -6.7,
+      "extra_rotation_degrees": 0,
+      "instances": 256,
+      "primitives": 2462,
+      "max_matrix_residual": 0,
+      "sha256": "8e6b01019b71ca0d5e59fa7c7524465308e1b06f7c1d4437af25f7f1edb99fa6"
+    },
+    {
+      "label": "C 楼与南阶",
+      "file": "models/C-south.glb",
+      "group": "c",
+      "group_node": 104,
+      "anchor": 2156,
+      "gltf_xyz_m": [
+        -185.0,
+        0.0,
+        -112.0
+      ],
+      "blender_xyz_m": [
+        -185.0,
+        112.0,
+        0.0
+      ],
+      "source_heading_degrees": -5.5,
+      "extra_rotation_degrees": 0,
+      "instances": 577,
+      "primitives": 5385,
+      "max_matrix_residual": 0,
+      "sha256": "86a58377c454c687e535c75f65d3ad29b237359e08b18a9f5f1d9e97ae6724c5"
+    },
+    {
+      "label": "图书馆",
+      "file": "models/lib.glb",
+      "group": "lib",
+      "group_node": 103,
+      "anchor": 2092,
+      "gltf_xyz_m": [
+        -545.0,
+        0.0,
+        97.0
+      ],
+      "blender_xyz_m": [
+        -545.0,
+        -97.0,
+        0.0
+      ],
+      "source_heading_degrees": -5.5,
+      "extra_rotation_degrees": 0,
+      "instances": 54,
+      "primitives": 648,
+      "max_matrix_residual": 0,
+      "sha256": "a746c21b71adbefe6362cb9ef48f6cb9d65edb7f7b67f1fdbc62f459c1ce436a"
+    },
+    {
+      "label": "南区外廊楼",
+      "file": "models/no1.glb",
+      "group": "no1",
+      "group_node": 19,
+      "anchor": 1974,
+      "gltf_xyz_m": [
+        -89.4884044,
+        0.0,
+        214.4575977
+      ],
+      "blender_xyz_m": [
+        -89.4884044,
+        -214.4575977,
+        0.0
+      ],
+      "source_heading_degrees": -6.7,
+      "extra_rotation_degrees": 0,
+      "instances": 93,
+      "primitives": 433,
+      "max_matrix_residual": 0,
+      "sha256": "7e3824caa7dff56d17b5fe43835ab44057419e32ec28a0b979d288ad348b4dd4"
+    },
+    {
+      "label": "校徽石与花床（以 S 楼定位）",
+      "file": "models/Crest.glb",
+      "group": "s_landings",
+      "group_node": 153,
+      "anchor": 153,
+      "gltf_xyz_m": [
+        -297.238184,
+        0.0,
+        74.631052
+      ],
+      "blender_xyz_m": [
+        -297.238184,
+        -74.631052,
+        0.0
+      ],
+      "source_heading_degrees": -7,
+      "extra_rotation_degrees": 0,
+      "instances": 492,
+      "primitives": 513,
+      "max_matrix_residual": 0,
+      "sha256": "f01fc6a286fc7b6a0159db3403de70e20dba5b4f56f19b9704039c5873ff3e84"
+    },
+    {
+      "label": "音乐厅与跨路连廊",
+      "file": "models/music-hall.glb",
+      "group": "north_facility",
+      "group_node": 16,
+      "anchor": 1958,
+      "gltf_xyz_m": [
+        88.787,
+        0.0,
+        -199.571
+      ],
+      "blender_xyz_m": [
+        88.787,
+        199.571,
+        0.0
+      ],
+      "source_heading_degrees": -6.7,
+      "extra_rotation_degrees": 0,
+      "instances": 13,
+      "primitives": 13,
+      "max_matrix_residual": 0,
+      "sha256": "396e9d1cfd9ff3e47853f4944769ab2d0a9f5798b9bf5233b0dec881e0466e2a"
+    },
+    {
+      "label": "音乐学院东入口",
+      "file": "models/music-door.glb",
+      "group": "music",
+      "group_node": 14,
+      "anchor": 1944,
+      "gltf_xyz_m": [
+        88.787,
+        0.0,
+        -199.571
+      ],
+      "blender_xyz_m": [
+        88.787,
+        199.571,
+        0.0
+      ],
+      "source_heading_degrees": -6.7,
+      "extra_rotation_degrees": 0,
+      "instances": 13,
+      "primitives": 13,
+      "max_matrix_residual": 0,
+      "sha256": "f41c9245405b0db36db8eb2d1f1ddf756fe505ed0e5be2d4c7bd520c27013651"
+    },
+    {
+      "label": "阳光会场",
+      "file": "models/sun-court.glb",
+      "group": "sun",
+      "group_node": 102,
+      "anchor": 2075,
+      "gltf_xyz_m": [
+        -182.0,
+        0.0,
+        -156.0
+      ],
+      "blender_xyz_m": [
+        -182.0,
+        156.0,
+        0.0
+      ],
+      "source_heading_degrees": -6.7,
+      "extra_rotation_degrees": 0,
+      "instances": 16,
+      "primitives": 16,
+      "max_matrix_residual": 0,
+      "sha256": "cbd9e432178275eaf4050d5378fa13cd3c7b0fc3e03e097856a8b5054926ced3"
+    },
+    {
+      "label": "我爱曲园与师说",
+      "file": "models/inscription.glb",
+      "group": "quyuan",
+      "group_node": 112,
+      "anchor": 3411,
+      "gltf_xyz_m": [
+        -185.7,
+        0.0,
+        -9.1
+      ],
+      "blender_xyz_m": [
+        -185.7,
+        9.1,
+        0.0
+      ],
+      "source_heading_degrees": -6.7,
+      "extra_rotation_degrees": 0,
+      "instances": 7,
+      "primitives": 7,
+      "max_matrix_residual": 0,
+      "sha256": "959ce4c70a58365a5a26024f7673e4d4f323fa46f2069d975e7ccc5e255244d9"
+    }
+  ]
+}

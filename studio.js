@@ -69,7 +69,7 @@ function updateHero(){
  $('#total').textContent=pad(cards.length)
  $('.meter i').style.width=100*(idx+1)/cards.length+'%'
  $('#caption').textContent=c.place+' · '+c.title
- $('#secondary').href='winter/?v=349#'+c.key
+ $('#secondary').href='winter/?v=352#'+c.key
  if(mobile&&navigator.connection?.saveData){
   $('#secondary').title='只载入当前建筑与庭院，导览中另有省流环看'
  }

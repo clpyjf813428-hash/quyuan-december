@@ -1,0 +1,21 @@
+{
+  "inputs": {
+    "campus.glb": "7bb8929aba13e0a5ed44e20d83bc29326ff0ac1b1ae6fc152befc29a19a3dac3",
+    "grounds-before.bin": "3ca6cbbc6c03304b6b804887b956f36cf5182505b472513d7f7ef79c7559e83a",
+    "QFNU-Rizhao-v3.glb": "c6dd5a12ba9e94f9570143618dd54fb7f20d1e599d70943d104ee4f8bf418888",
+    "sky.hdr": "3061c00a16ecae748e84fd6c44c04804f539c118bb66325db858bad87b11bf88"
+  },
+  "outputs": {
+    "QFNU-Rizhao-v3.1.glb": "caa3d918d8794067d0e62a95745425f9435cc223c2dc09aa49c1e72afb5283f6",
+    "models/art.glb": "afff40f2e3ed6b7aaf820fc7b79d2b5b4e16273298f02aabbd32eb28bf4befe4",
+    "models/b.glb": "ae73ba8f959104bd69c3dc758de450581c631946816eefa641d8ae62977f68a6",
+    "models/d.glb": "4fabd78e544c804743355e2724378e9e681d4ae1a6ae22a1402f4e04e3e235cb",
+    "models/f.glb": "011d5ae2bf975f23786a30a47ea6718974758080cb23b8d5c33a7e1c4fd203e9",
+    "models/sun-court.glb": "fd552c53e5576b66744563e3af72992a19587bd6b3a9cae40bb73c40880fd3ae"
+  },
+  "web": {
+    "survey18.bin": "be59b9c9070fc4436fde0d669ed9c96892bd0894d1a8261c49355251c7544a5e",
+    "sun-court.bin": "0477e8e854a9d554a43706b0e55841195b4cb4ed4ed4ac156f75cfdcff4bb595",
+    "grounds.bin": "491579686b97bc52e7526815baffe3bad7d1de5cc60c04f17acbbab3c5ecbf85"
+  }
+}
