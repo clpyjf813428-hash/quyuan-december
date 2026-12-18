@@ -1,0 +1,71 @@
+漫步曲园 · 曲阜师范大学日照校区三维漫步
+独立建模作品，非学校官方站点。轮廓、道路和细部以公开地理资料和实拍观察估绘。楼高、材质、车辆和树木布置为近似表达。
+© OpenStreetMap contributors (ODbL 1.0) https://www.openstreetmap.org/copyright
+西门校名字样参照曲阜师范大学校名题字，仅用于还原校园。
+
+# Scans and environment sources
+
+The following assets by the credited photographers and artists are distributed under [CC0](https://polyhaven.com/license). They are generic surface and lighting references. None is a photograph of the campus.
+
+- [kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Greg Zaal, Jarod Guest
+- [kloppenheim_06_puresky](https://polyhaven.com/a/kloppenheim_06_puresky) by Greg Zaal, Jarod Guest
+- [qwantani_moonrise_puresky](https://polyhaven.com/a/qwantani_moonrise_puresky) by Greg Zaal, Jarod Guest
+- [asphalt_04](https://polyhaven.com/a/asphalt_04) by Jenelle van Heerden, Sergej Majboroda
+- [leafy_grass](https://polyhaven.com/a/leafy_grass) by Charlotte Baglioni
+- [grass_ground](https://polyhaven.com/a/grass_ground) by Charlotte Baglioni
+- [granite_tile_04](https://polyhaven.com/a/granite_tile_04) by Amal Kumar
+- [concrete_tiles_02](https://polyhaven.com/a/concrete_tiles_02) by Charlotte Baglioni
+- [rectangular_paving](https://polyhaven.com/a/rectangular_paving) by Dimitrios Savva
+- [square_pavers](https://polyhaven.com/a/square_pavers) by Dario Barresi
+- [red_brick_03](https://polyhaven.com/a/red_brick_03) by Rob Tuytel
+- [rock_wall_05](https://polyhaven.com/a/rock_wall_05) by Dario Barresi, Charlotte Baglioni
+
+The three upper hemispheres were baked from 4K HDRs in Blender Cycles using AgX, Medium High Contrast, exposure 0.26, -0.68 and -1.62 EV respectively. See sources.json for exact filenames and digests.
+
+Bark Brown 02 • Rob Tuytel, Poly Haven CC0 https://polyhaven.com/a/bark_brown_02
+
+The MIT License
+
+Copyright © 2010-2024 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+fflate
+MIT License
+
+Copyright (c) 2023 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

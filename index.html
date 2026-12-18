@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#292522">
+<meta name="description" content="芝麻冰的三维校园作品。走进曲阜师范大学日照校区，沿着冬日的光逛教学楼、图书馆和广场，也可以从西门走进方块校园。">
+<title>曲园十二月 · 芝麻冰的三维校园</title>
+<link rel="icon" href="mark.svg">
+<link rel="preload" href="assets/quyuan.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="studio.css?v=349">
+<script src="places.js" defer></script><script src="studio.js?v=349" defer></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+ <symbol id="ice" viewBox="0 0 44 44"><path d="m5 12.5 17-9 17 9v19l-17 9-17-9Zm0 0 17 9 17-9M22 21.5v19m-8.5-23.4 17-9M5 22l8.5 4.5V17M30.5 26.5V36m0-9.5L39 22"/></symbol>
+ <symbol id="cube" viewBox="0 0 24 24"><path d="M12 2 3 6.8v10.4l9 4.8 9-4.8V6.8ZM3 6.8l9 5 9-5M12 11.8V22"/><path d="m7.5 4.4 9 4.9"/></symbol>
+ <symbol id="loc" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+ <symbol id="map" viewBox="0 0 24 24"><path d="m2 5 7-2 6 3 7-2v15l-7 2-6-3-7 2ZM9 3v15m6-12v15"/></symbol>
+ <symbol id="sound" viewBox="0 0 24 24"><path d="M2.5 10v4m5-8v12m4.5-15v18m4.5-14v10m5-7v4"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+ <symbol id="chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+ <symbol id="stack" viewBox="0 0 24 24"><rect x="6" y="3" width="15" height="14" rx="2.5"/><path d="M17 21H5a2 2 0 0 1-2-2V8m3 6 5-5 4 4 2-2 4 4"/><circle cx="16" cy="7.5" r="1"/></symbol>
+ <symbol id="downloadIcon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></symbol>
+ <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m17 7-3 7-7 3 3-7Z"/></symbol>
+ <symbol id="menu" viewBox="0 0 24 24"><path d="M2 7h20M2 16h20"/></symbol>
+ <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="foot" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="m6 12 2-4 4-1 3 4 4 1m-7-5-2 7 5 3 1 5M5 21l4-3 1-4"/></symbol>
+ <symbol id="copy" viewBox="0 0 24 24"><path d="M14 10a5 5 0 0 0-7-1l-3 3a5 5 0 0 0 7 7l2-2M10 14a5 5 0 0 0 7 1l3-3a5 5 0 1 0-7-7l-2 2"/></symbol>
+</defs></svg>
+<a class="skip" href="#gallery">跳到建筑图集</a>
+<main>
+<section id="home" class="hero" aria-label="曲园十二月" aria-roledescription="轮播图">
+ <div class="art" aria-hidden="true"><img id="lead" class="frame show" fetchpriority="high" src="assets/central-c_plaza.webp" srcset="assets/central-c_plaza-sm.webp 850w, assets/central-c_plaza.webp 1900w" sizes="(max-width:670px) 1250px, 100vw" alt=""></div>
+ <header class="mast wrap">
+   <a href="#home" class="logo"><svg><use href="#ice"/></svg><span>芝麻冰</span></a>
+   <nav id="nav" aria-label="主导航">
+    <a href="#home" aria-current="page">首页</a><a href="#gallery">建筑图集</a><a href="#blocks">方块校园</a><a href="#notes">创作手记</a>
+   </nav>
+   <div class="utils">
+    <button id="filmBtn" type="button" aria-label="播放 35 秒短片《曲园十二月》" aria-haspopup="dialog"><svg><use href="#play"/></svg><span>短片</span></button>
+    <button id="soundBtn" type="button" title="播放《檐下初灯》" aria-label="播放配乐《檐下初灯》" aria-pressed="false"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span></button>
+    <button type="button" id="guideBtn" aria-label="打开 Astra 导览" aria-haspopup="dialog" title="Astra 导览"><span class="face"><img width="2000" height="1116" src="assets/profile.webp" alt="白龙导览员 Astra"></span><span>Astra</span></button>
+    <button id="menuBtn" type="button" aria-expanded="false" aria-controls="nav" aria-label="菜单"><svg><use href="#menu"/></svg></button>
+   </div>
+ </header>
+ <div class="heroText wrap">
+   <p class="where"><svg><use href="#loc"/></svg>曲阜师范大学<span>·</span>日照校区</p>
+   <h1>曲园十二月<span class="stamp" aria-hidden="true">日照</span></h1>
+   <div class="actions">
+    <a class="cta ivory" id="explore" href="campus/?v=349"><svg><use href="#map"/></svg>全校简版</a>
+    <a class="cta frosted" id="secondary" href="winter/?v=349#central"><svg><use href="#cube"/></svg>3D 单栋漫游</a>
+   </div>
+ </div>
+ <div class="heroEnd wrap">
+   <div class="slideInfo" aria-live="polite" aria-atomic="true"><span id="counter">01</span><div class="meter" aria-hidden="true"><i></i></div><span id="total">05</span><span id="caption">日月广场 · C 楼</span></div>
+   <div class="reel" aria-label="切换建筑">
+     <button type="button" class="round prev" aria-label="上一幅"><svg><use href="#chev"/></svg></button>
+     <div class="previews"></div>
+     <button type="button" class="round next" aria-label="下一幅"><svg><use href="#chev"/></svg></button>
+   </div>
+ </div>
+</section>
+<section id="gallery" class="paper">
+ <div class="wrap">
+  <div class="galleryHead">
+   <div class="sectionTitle"><h2>建筑图集</h2><span class="introCount">5 栋建筑，29 个视角</span></div>
+   <div class="filters" role="group" aria-label="图集筛选"><button type="button" data-filter="all" aria-pressed="true">全部</button><button type="button" data-filter="day" aria-pressed="false">日景</button><button type="button" data-filter="night" aria-pressed="false">夜景</button><button type="button" data-filter="detail" aria-pressed="false">细节</button></div>
+  </div>
+  <div id="grid" aria-live="polite"></div>
+  <noscript><p>打开 JavaScript 可浏览全部机位。也可以直接看 <a href="assets/library-lib_east.webp">图书馆</a> 和 <a href="assets/s-dusk.webp">S 楼</a>。</p></noscript>
+ </div>
+</section>
+<section id="blocks" class="wrap">
+ <div class="blockart"><img src="assets/blocks.webp" width="1560" height="852" loading="lazy" alt="三维方块版校园的西门，门前是红白色校门与草坪"></div>
+ <div class="blockcopy">
+   <p class="kicker">Minecraft · Java 1.20.1</p>
+   <h2>方块校园</h2>
+   <p>从西门出发，过智慧桥，走到日月广场。这里的一米，刚好是一个方块。</p>
+   <div class="choices"><a class="cta ink" href="campus/?blocks=1"><svg><use href="#cube"/></svg>在线体验</a><button id="download" type="button" aria-haspopup="dialog"><svg><use href="#downloadIcon"/></svg>下载地图</button></div>
+ </div>
+</section>
+<section class="wrap" id="notes">
+ <div class="notesHead"><h2>创作手记</h2><div class="signed"><svg><use href="#ice"/></svg>芝麻冰</div></div>
+ <div class="prose">
+ <p>冬天的曲园有两种红。一种在日月广场，太阳照着 C 楼，把玻璃也染成了暖色。另一种在傍晚，S 楼的窗灯一盏盏亮起来，墙面慢慢沉进蓝色里。</p>
+ <p>这次我把沿路拍下的画面和校园地图放在一起，在 Blender 里重新搭了五栋楼。外廊楼的折返楼梯、图书馆前的水岸，还有窗下弯曲的空调管线，都可以在图集里找到。</p>
+ <p>从「全校简版」出发，可以沿着路逛校园。在「3D 单栋漫游」里，一次只打开一栋楼和它的庭院。没有拍到的立面、室内和部分尺寸做了估绘。作品由个人制作，与校方无隶属关系。</p>
+ <div class="textlinks shortcuts"><a href="campus/?v=349&spot=sun">阳光会场</a><a href="campus/?v=349&spot=bridge">音乐厅连廊</a><a href="campus/?v=349&spot=crest">校徽石</a><a href="campus/?v=349&spot=words">我爱曲园</a><a href="campus/?v=349&spot=sail">师说</a></div>
+ <div class="textlinks"><a href="campus/map.html"><svg><use href="#map"/></svg>校园地图</a><a href="walk/#central">完整场景</a><button id="creditsBtn" type="button">制作与来源</button><button id="copyBtn" type="button"><svg><use href="#copy"/></svg>复制链接</button></div>
+ </div>
+</section>
+</main>
+<footer><div class="wrap"><a href="#home" class="logo"><svg><use href="#ice"/></svg><span>芝麻冰</span></a><span>© 2026 芝麻冰 · 曲园十二月</span><a href="#home">回到顶部</a></div></footer>
+<audio id="music" src="assets/winter.mp3" preload="none" loop></audio>
+<div id="toast" role="status"></div>
+<dialog id="film" aria-label="短片《曲园十二月》">
+ <button type="button" aria-label="关闭短片" class="close"><svg><use href="#close"/></svg></button>
+ <video id="player" width="900" height="1600" preload="none" playsinline webkit-playsinline controls aria-label="曲园十二月 · 35 秒"></video>
+ <a href="assets/december-35.mp4?v=347" id="directFilm" hidden>直接打开短片</a>
+</dialog>
+<dialog id="guide" class="surface" aria-labelledby="guideHeading">
+ <button type="button" aria-label="关闭" class="close"><svg><use href="#close"/></svg></button>
+ <div class="guideBody">
+  <div class="portrait" aria-hidden="true"><div><img data-src="assets/astra.jpg" width="2000" height="1116" alt=""></div></div>
+  <div class="guideText"><p class="kicker">Astra · 校园导览</p><h2 id="guideHeading">想从哪里出发？</h2>
+  <a href="campus/?v=349"><svg><use href="#foot"/></svg><div><b>全校简版</b><small>18 处地点，可快跑或自动前行</small></div></a>
+  <a href="winter/?v=349#central"><svg><use href="#cube"/></svg><div><b>3D 单栋漫游</b><small id="hint">五栋建筑可选，每次只加载一栋</small></div></a>  <a href="lite/"><svg><use href="#compass"/></svg><div><b>单栋看楼</b><small>省流环看 · 每栋 1～3 MB</small></div></a>
+  <a href="campus/?story=1"><svg><use href="#play"/></svg><div><b>最后一次下课</b><small>跟着镜头走一段放学路</small></div></a>
+  <a href="#gallery"><svg><use href="#stack"/></svg><div><b>只看建筑图集</b><small>不加载三维场景，更省流量</small></div></a>
+  </div>
+ </div>
+</dialog>
+<dialog id="lightbox" aria-labelledby="lightName">
+ <div class="lightbar"><div><b id="lightName"></b><span id="lightCount"></span></div><button type="button" aria-label="关闭" class="close"><svg><use href="#close"/></svg></button></div>
+ <div class="stage"><img alt="" id="still"><button type="button" class="round prev" aria-label="上一张"><svg><use href="#chev"/></svg></button><button type="button" class="round next" aria-label="下一张"><svg><use href="#chev"/></svg></button></div>
+ <div class="lightfoot"><div><h3 id="lightShot"></h3><p id="lightNote"></p></div><div id="thumbs"></div></div>
+</dialog>
+<dialog id="downloadBox" class="surface textBox" aria-labelledby="mcTitle">
+ <button type="button" aria-label="关闭" class="close"><svg><use href="#close"/></svg></button>
+ <h2 id="mcTitle">方块校园地图</h2><p>适用 Minecraft Java 版 1.20.1 单人存档。网页体验是简化预览，游戏内请使用下方地图。</p>
+ <ol><li>解压下载的 ZIP，把 <code>Quyuan-Rizhao</code> 文件夹放入游戏实例的 <code>saves</code> 目录。已有同名存档时，请先给新文件夹改名。</li><li>打开单人游戏，选择「曲园 · 日照校区」。</li><li>在聊天栏输入 <code>/function quyuan:tour</code>，可以选择要去的地标。</li></ol>
+ <a href="assets/Quyuan-Rizhao-Java-1.20.1.zip" download class="cta ink"><svg><use href="#downloadIcon"/></svg>下载 ZIP · 4.7 MB</a>
+</dialog>
+<dialog id="trip" class="surface textBox" aria-labelledby="tripTitle">
+ <button type="button" aria-label="关闭" class="close"><svg><use href="#close"/></svg></button>
+ <h2 id="tripTitle">选择浏览方式</h2>
+  <p id="tripText">进入后可点「快跑」加速。手机默认均衡画质，点「均衡」可切换到高清。流量有限时，也可以先看平面图。</p>
+ <a id="fullTrip" href="campus/" class="cta ink">进入全校漫游</a>
+ <div class="triplinks"><a href="campus/map.html">看平面图</a><a href="winter/#central">3D 单栋漫游</a><a href="#gallery">建筑图集</a></div>
+</dialog>
+<dialog id="credits" class="surface textBox" aria-labelledby="creditsTitle">
+ <button type="button" aria-label="关闭" class="close"><svg><use href="#close"/></svg></button>
+ <h2 id="creditsTitle">制作与来源</h2>
+ <p>芝麻冰的个人三维作品。Astra 是这个网站的白龙导览员，形象由芝麻冰提供。配乐《檐下初灯》由本项目创作。</p>
+ <p>地图参考 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>（ODbL）。部分材质与环境来自 <a href="https://polyhaven.com/license" target="_blank" rel="noopener noreferrer">Poly Haven</a>（CC0）。</p>
+ <p>模型压缩使用 <a href="lite/license.txt">meshoptimizer</a>，交互显示使用 <a href="walk/LICENSE.txt">Three.js</a>。标题采用 <a href="assets/brush-license.txt">马善政楷书</a>。查看 <a href="campus/credits.txt">全校漫游署名</a>。</p>
+</dialog>
+</body></html>

@@ -1,0 +1,175 @@
+{
+  "surfaces": {
+    "site_asphalt": {
+      "scan": "asphalt_04",
+      "tint": [
+        0.51,
+        0.54,
+        0.58
+      ],
+      "repeat": [
+        1.18812,
+        1.18812
+      ],
+      "normal": 0.6,
+      "roughness": 0.87
+    },
+    "site_granite": {
+      "scan": "granite_tile_04",
+      "tint": [
+        2.04,
+        2.34,
+        2.81
+      ],
+      "repeat": [
+        2.0,
+        2.0
+      ],
+      "normal": 0.68,
+      "roughness": 0.63
+    },
+    "site_sand": {
+      "scan": "rectangular_paving",
+      "tint": [
+        1.91,
+        2.3,
+        3.18
+      ],
+      "repeat": [
+        1.6,
+        1.6
+      ],
+      "normal": 0.6,
+      "roughness": 0.68
+    },
+    "site_slate": {
+      "scan": "concrete_tiles_02",
+      "tint": [
+        1.32,
+        1.41,
+        1.51
+      ],
+      "repeat": [
+        2.22222,
+        2.22222
+      ],
+      "normal": 0.61,
+      "roughness": 0.66
+    },
+    "site_rose": {
+      "scan": "square_pavers",
+      "tint": [
+        2.62,
+        2.15,
+        2.13
+      ],
+      "repeat": [
+        1.74545,
+        1.74545
+      ],
+      "normal": 0.66,
+      "roughness": 0.84
+    },
+    "site_brick": {
+      "scan": "red_brick_03",
+      "tint": [
+        1.76,
+        0.68,
+        0.72
+      ],
+      "repeat": [
+        2.82353,
+        2.82353
+      ],
+      "normal": 0.42,
+      "roughness": 0.83
+    },
+    "site_oxblood": {
+      "scan": "red_brick_03",
+      "tint": [
+        1.41,
+        0.53,
+        0.54
+      ],
+      "repeat": [
+        2.82353,
+        2.82353
+      ],
+      "normal": 0.42,
+      "roughness": 0.83
+    },
+    "site_turf": {
+      "scan": "leafy_grass",
+      "tint": [
+        0.57,
+        1.01,
+        0.51
+      ],
+      "repeat": [
+        2.43346,
+        2.43346
+      ],
+      "normal": 0.66,
+      "roughness": 0.94
+    },
+    "site_olive": {
+      "scan": "grass_ground",
+      "tint": [
+        0.88,
+        1.39,
+        0.84
+      ],
+      "repeat": [
+        1.87683,
+        1.87683
+      ],
+      "normal": 0.64,
+      "roughness": 0.96
+    },
+    "site_rockwork": {
+      "scan": "rock_wall_05",
+      "tint": [
+        2.02,
+        2.45,
+        3.19
+      ],
+      "repeat": [
+        1.45923,
+        1.45923
+      ],
+      "normal": 0.81,
+      "roughness": 0.88
+    }
+  },
+  "skies": [
+    "sky0.jpg",
+    "sky1.jpg",
+    "sky2.jpg"
+  ],
+  "resources": [
+    "asphalt_04.jpg",
+    "asphalt_04_n.jpg",
+    "concrete_tiles_02.jpg",
+    "concrete_tiles_02_n.jpg",
+    "granite_tile_04.jpg",
+    "granite_tile_04_n.jpg",
+    "grass_ground.jpg",
+    "grass_ground_n.jpg",
+    "leafy_grass.jpg",
+    "leafy_grass_n.jpg",
+    "rectangular_paving.jpg",
+    "rectangular_paving_n.jpg",
+    "red_brick_03.jpg",
+    "red_brick_03_n.jpg",
+    "rock_wall_05.jpg",
+    "rock_wall_05_n.jpg",
+    "sky0.jpg",
+    "sky1.jpg",
+    "sky2.jpg",
+    "square_pavers.jpg",
+    "square_pavers_n.jpg",
+    "garden.json",
+    "trees.glb",
+    "blocks.bin"
+  ]
+}
