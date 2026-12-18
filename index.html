@@ -10,6 +10,13 @@
 <link rel="preload" href="assets/quyuan.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="studio.css?v=361">
 <script src="places.js" defer></script><script src="studio.js?v=361" defer></script>
+<style>
+.survival-note{display:flex;align-items:center;gap:10px;width:fit-content;margin:20px 0 0;padding:6px 22px 6px 10px;color:#fffaf2;font-size:14px;line-height:1.55;letter-spacing:.05em;text-shadow:0 1px 4px #180e06b0;background:linear-gradient(90deg,#131b24bd,#131b2499 83%,transparent);border-left:2px solid #ffd498}
+.survival-note svg{width:16px;height:16px;flex:none;color:#ffda9d}
+.survival-note span{padding-left:10px;border-left:1px solid #ffefd675;color:#ffe0aa;font:600 11px/1.1 Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+@media(max-width:700px){.survival-note{margin-top:14px;font-size:13px;gap:7px;padding:5px 15px 5px 8px}.survival-note span{font-size:10px;padding-left:7px;letter-spacing:.09em}}
+@media(max-height:560px){.survival-note{margin-top:10px}}
+</style>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -51,6 +58,7 @@
     <a class="cta ivory" id="explore" href="campus/?v=361"><svg><use href="#map"/></svg>全校简版</a>
     <a class="cta frosted" id="secondary" href="winter/?v=361#central"><svg><use href="#cube"/></svg>3D 单栋漫游</a>
    </div>
+   <p class="survival-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 14.4A9.15 9.15 0 0 1 9.6 3.2 9.1 9.1 0 1 0 20.8 14.4Z"/><path d="M17 2v7M13.5 5.5h7"/></svg>闭馆之后 · 生存模式<span lang="en">Coming Soon</span></p>
  </div>
  <div class="heroEnd wrap">
    <div class="slideInfo" aria-live="polite" aria-atomic="true"><span id="counter">01</span><div class="meter" aria-hidden="true"><i></i></div><span id="total">05</span><span id="caption">日月广场 · C 楼</span></div>
