@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {lakeRescue} from './lake.js'
 import {companion} from './penguin.js'
 import {winterWalls} from './surface.js'
 import {spray} from './spray.js'
@@ -7,8 +8,9 @@ const $=id=>document.getElementById(id)
 export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalidate,compact,software}){
  const ret=$('reticle'),bag=$('carry'),fire=$('cast'),undo=$('undo'),avatar=$('companion'),hint=$('snowNotice'),clock=$('deadline')
  let greeted=false,cam,stowed=false,clean=false,gesture=null,timer,queue=null,previous,readout='',audio=null,enabled=true
+ let lake
  const aim=new T.Vector2()
- function live(){return walk.active&&!clean&&!stowed}
+ function live(){return walk.active&&!clean&&!stowed&&!lake?.wet}
  const ready=()=>!!(live()&&cam&&!document.hidden&&$('loading').hidden&&!document.querySelector('dialog[open]'))
  const penguin=companion(avatar,{on:live,auto:()=>control.auto})
  function notice(text,duration=1850){
@@ -56,7 +58,10 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
  }
  setInterval(count,300)
  function reset(){
-   cancel();fx.clear();walls.reset();count();invalidate();tone(330,880,.28,.038)
+   const wet=lake.wet
+   cancel();fx.clear();walls.reset()
+   if(wet){lake.leave();previous=null;notice('得救啦！已复原桥面',1850)}
+   count();invalidate();tone(330,880,.28,.038)
  }
  function carry(){
    stowed=!stowed
@@ -97,10 +102,10 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
        if(spot.broken){
         tone(224,79,.23,.067)
         for(let i=0;i<4;i++)tone([659,830,988,1318][i],[661,832,990,1320][i],.315,.036,.035*i)
-        notice('积木蹦开啦！',1300)
+        notice(spot.liquid?'噗通！雪球融化了':spot.pit?'挖开了！往边上走就能爬出去':spot.slab?'打穿了！':spot.tree?'树被雪球掀翻了！':'积木蹦开啦！',1550)
        }else{
         tone(523,530,.16,.049);tone(784,782,.245,.047,.06)
-        notice('再打一次这里，弹开积木',2050)
+        notice('再打一次积木，打穿这里',2050)
        }
       }
      }else if(!rapid)notice(hit.miss?'瞄准校园里的任意物体':'换个落点再试试')
@@ -162,7 +167,8 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
  for(const i of [27,28,29])picker.prepend(picker.querySelector('option[value="'+i+'"]'))
  picker.value=''
  center()
- const game={walls,fx,control,get stowed(){return stowed},get aim(){return aim.toArray()},get sound(){return enabled}}
+ lake=lakeRescue({walk,scene,modelRoot,walls,cancel:dispatch,reset,tone,notice:(...a)=>{previous=null;notice(...a)},invalidate})
+ const game={walls,fx,control,lake,get stowed(){return stowed},get aim(){return aim.toArray()},get sound(){return enabled}}
  window.onSnowReady?.(game)
  return {update(camera,now,hidden){
    if(hidden&&!clean)cancel()
@@ -173,11 +179,15 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
      else if(dist>.002)penguin.walk()
    }else previous=camera.position.clone()
    if(!greeted&&$('loading').hidden){
-    greeted=true;notice(control.hint(),4250)
+    greeted=true
+    const bridge=walk.stop===1&&new URLSearchParams(location.search).get('look')==='down'
+    if(bridge)walk.studyGoto([...walk.view.slice(0,4),-1.23],false)
+    notice(bridge?(compact?'按住雪花打穿桥面 · 落水后点复原':'按住 F 打穿桥面 · 落水后按 R 上岸'):control.hint(),4250)
    }
    previous.copy(camera.position)
    if(walk.terrain&&!walk.terrain.ice)walk.terrain.ice=walls.step
    walls.sync()
+   lake.update(camera,now)
    control.tick(performance.now())
    if(fx.update(camera,performance.now()))invalidate()
    if(queue&&!fx.busy){const q=queue;queue=null;shot(q)}

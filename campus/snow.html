@@ -867,6 +867,25 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
  #snowBar #carry,#snowBar #undo{grid-row:2}
 }
 @media(prefers-reduced-motion:reduce){#partyHud #reticle i,#partyHud #rapid{animation:none;transition:none;transform:none}}
+
+/* Leave the real camera and the lake bed visible under the tint. */
+#undertow{position:absolute;inset:0;overflow:hidden;isolation:isolate;--foam:#8affec;--tide:.55}
+#undertow[hidden]{display:none}
+#undertow:before{content:"";position:absolute;inset:0;opacity:var(--tide);background:radial-gradient(ellipse 75% 90% at 50% 21%,#22b9bf9e,#035875ed 50%,#001932 88%)}
+#bubbles i{position:absolute;top:105%;border:1px solid #ecfffeab;border-radius:50%;box-shadow:inset 2px 2px 3px #e6fffc80,inset -2px -2px 6px #63cfe738}
+#breath{position:absolute;bottom:max(var(--safeBottom),12%);left:50%;transform:translateX(-50%);width:min(248px,72vw);padding:16px 18px;background:#062938ee;box-shadow:0 7px 30px #00122066;border-radius:21px;border:1px solid #effcfe45;color:#f2fffe}
+#undertow.low{--foam:#ffc272}
+.airRow{display:flex;align-items:center;gap:8px;font-size:15px}
+.airRow svg{stroke:var(--foam);fill:none;stroke-width:2.3;stroke-linecap:round;width:23px;height:23px}
+#breathTime{margin-left:auto;font-size:18px;color:var(--foam);font-weight:700;font-variant-numeric:tabular-nums}
+.breathTrack{margin:10px 0 16px;height:7px;background:#dffcff30;border-radius:7px;overflow:hidden}
+#airLeft{background:var(--foam);height:100%;transform-origin:left center;border-radius:inherit}
+#partyHud #swimBack{pointer-events:auto;touch-action:manipulation;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;background:#ffde93;color:#122e41;width:100%;height:42px;border-radius:13px;font-size:15px;font-weight:700;border:none}
+#swimBack kbd{padding:1px 6px;border-radius:5px;border:1px solid #132b4075;background:#ffffff40}
+#walkUI:has(#partyHud.swimming) :is(#sprint,#walkPad,.walk-map){display:none!important}
+#partyHud.swimming :is(#snowBar,#deadline,#companion,#snowNotice,#reticle){display:none!important}
+@media(pointer:coarse){#swimBack kbd{display:none}}
+@media(max-height:440px){#breath{bottom:var(--safeBottom);padding:11px 14px;width:min(208px,50vw)}.breathTrack{margin:6px 0 10px}}
 </style></head>
 
 <body>
@@ -1054,6 +1073,17 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 <g id="caseIcon"><path d="M8 8V6a4 4 0 0 1 8 0v2M6 7h12a3 3 0 0 1 3 3v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a3 3 0 0 1 3-3ZM3 12q9 5 18 0M12 13v3"/></g>
 </defs></svg>
 <div id="partyHud">
+ <div id="undertow" hidden>
+  <div id="bubbles" aria-hidden="true"></div>
+  <div id="breath">
+   <div class="airRow">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9q2.2-3.2 4.5 0t4.5 0t4.5 0t4.5 0M3 15q2.2-3.2 4.5 0t4.5 0t4.5 0t4.5 0"/></svg>
+    <strong>剩余氧气</strong><time id="breathTime" role="timer">4.0 秒</time>
+   </div>
+   <div class="breathTrack"><div id="airLeft"></div></div>
+   <button type="button" id="swimBack" aria-keyshortcuts="R">复原上岸 <kbd>R</kbd></button>
+  </div>
+ </div>
  <div id="reticle"><i></i><b></b></div>
  <div id="snowNotice" role="status" aria-live="polite" hidden></div>
  <canvas id="companion" aria-hidden="true"></canvas>
@@ -1224,7 +1254,7 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 
     }
 
-    import('./snow-game-0b430e1a0a57.js').catch(e => {
+    import('./snow-game-e84a31a51641.js').catch(e => {
 
       console.error(e);
 

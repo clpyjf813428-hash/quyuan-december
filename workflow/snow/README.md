@@ -1,8 +1,13 @@
 # 曲园雪球派对
 
-[直接开机枪模式](https://clpyjf813428-hash.github.io/quyuan-december/snow/auto.html) · [从单发开始](https://clpyjf813428-hash.github.io/quyuan-december/snow/)
+[去智慧桥打穿桥面](https://clpyjf813428-hash.github.io/quyuan-december/snow/bridge.html) · [直接开机枪模式](https://clpyjf813428-hash.github.io/quyuan-december/snow/auto.html) · [从单发开始](https://clpyjf813428-hash.github.io/quyuan-december/snow/)
 
-按 G 或点「机枪」切换模式。第一球让落点结出积木，再打积木就会弹开。全校的墙面、跑道、楼板、树木、玻璃和栏杆都可以瞄准。天空没有落点。兼容开洞的墙体保留开口，其他表面保留原有碰撞。
+第一球让落点结出积木，第二球击碎积木和下方的模型。按 G 或点「机枪」切换连发。天空没有落点。
+
+- 从智慧桥入口进去已对准脚下，按住 F 或雪花键打穿桥面。没入水中后有 4 秒氧气。点「复原上岸」或按 R，会复原全部开口。氧气耗尽后在湖畔步道重生，桥上的洞保留到计时结束。
+- 在 C 楼前挖地面，朝坑底连打能继续往下挖。沿坑边走可爬出，打到没有落脚点的模型底部会回到附近可走的地面。
+- 在图书馆抬头打穿天花板，到楼上能找到同一个洞。落点下面有可走楼层时，踩进洞里会落到下一层。墙体和厚结构可以逐层击穿，行走范围仍受校园底图的可走区域限制。
+- 树木会暂时消失。水面溅开后立即合上。当前是单人玩法，破坏只保留在当前页面。
 
 | 操作 | 电脑 | 触屏 |
 | --- | --- | --- |
@@ -15,11 +20,13 @@
 
 ## 运行与修改
 
-从仓库根目录启动 HTTP 静态服务，打开 `snow/auto.html` 或 `snow/`。两条入口都使用 `campus/snow.html`，查询参数 `fire=auto` 开启机枪。五份精细场景由独立路径加载。本目录保留原始交互模块，运行用的打包脚本在 `campus/snow-game-*.js`，以页面引用的文件名为准。
+从仓库根目录启动 HTTP 静态服务，打开 `snow/bridge.html`、`snow/auto.html` 或 `snow/`。三个入口都使用 `campus/snow.html`，查询参数 `fire=auto` 开启机枪。五份精细场景由独立路径加载。本目录保留原始交互模块，运行用的打包脚本在 `campus/snow-game-*.js`，以页面引用的文件名为准。
 
 - `trigger.js` 管理输入、切换与节拍。一次只接受一个发射来源，避免键鼠同时触发双倍射速。帧率低时跳过来不及发出的球。
 - `party.js` 接入漫游渲染循环、相机、音效和场景。触屏转向复用漫游已有的视角控制函数 `walk.snowLook(dx,dy)`。
 - `surface.js` 固定每球发射时的射线，到达时重判新生成的积木。开洞时只切新增的区域，复原时从未改动的几何重建。
+- `fracture.js` 在命中位置切分三角面，保留纹理坐标、颜色、法线和材质分组。实例化楼板只替换命中的实例。切换地点加载新模型时会重新应用尚未到期的开口。
+- `excavation.js` 处理坑底、坡面、楼层和水面，`snow-hooks.cjs` 把它接到 385 漫游器的行走与植被模块。`lake.js` 管理入水、氧气、自救和重生。
 - `penguin.js`、`spray.js` 和 `bricks.js` 绘制三管企鹅、雪球飞行和命中效果。`hud.html` 与 `snow.css` 定义界面。
 
 原创代码采用项目 MIT。模型、贴图和外部依赖见[分项许可](../../LICENSING.md)。

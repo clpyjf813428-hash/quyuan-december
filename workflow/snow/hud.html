@@ -5,6 +5,17 @@
 <g id="caseIcon"><path d="M8 8V6a4 4 0 0 1 8 0v2M6 7h12a3 3 0 0 1 3 3v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a3 3 0 0 1 3-3ZM3 12q9 5 18 0M12 13v3"/></g>
 </defs></svg>
 <div id="partyHud">
+ <div id="undertow" hidden>
+  <div id="bubbles" aria-hidden="true"></div>
+  <div id="breath">
+   <div class="airRow">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9q2.2-3.2 4.5 0t4.5 0t4.5 0t4.5 0M3 15q2.2-3.2 4.5 0t4.5 0t4.5 0t4.5 0"/></svg>
+    <strong>剩余氧气</strong><time id="breathTime" role="timer">4.0 秒</time>
+   </div>
+   <div class="breathTrack"><div id="airLeft"></div></div>
+   <button type="button" id="swimBack" aria-keyshortcuts="R">复原上岸 <kbd>R</kbd></button>
+  </div>
+ </div>
  <div id="reticle"><i></i><b></b></div>
  <div id="snowNotice" role="status" aria-live="polite" hidden></div>
  <canvas id="companion" aria-hidden="true"></canvas>

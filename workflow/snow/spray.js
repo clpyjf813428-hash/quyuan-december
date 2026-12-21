@@ -42,22 +42,25 @@ export function spray(scene,walls){
  function burst(point,spot,camera,now,rapid){
   // Smaller and shorter-lived showers keep the reticle visible at close range.
   const scaleFx=rapid?T.MathUtils.clamp(camera.position.distanceTo(point)*.071,.3,.82):1
-  const pushed=spot?.broken
+  const pushed=spot?.broken,plane=spot?.burstPlane||spot?.plane
   const debris=rapid&&pushed&&spot.list.length>9?spot.list.filter((q,i)=>i%Math.ceil(spot.list.length/9)===0):spot?.list
   const chips=pushed?debris.map(q=>{
-    const c=walls.testPoint(spot.plane,q.x,q.y,q.d*.5)
-    const velocity=spot.plane.n.clone().multiplyScalar(rand(.98,3.14)).addScaledVector(spot.plane.u,(q.dx+rand(-1,1))*.92)
-    velocity.y=rand(1.32,4.74)+q.dy*.47
+    const c=walls.testPoint(plane,q.x,q.y,q.d*.5)
+    const velocity=plane.n.clone().multiplyScalar(rand(.98,3.14)).addScaledVector(plane.u,(q.dx+rand(-1,1))*.92)
+    if(Math.abs(plane.n.y)>.58){
+     velocity.addScaledVector(plane.v,(q.dy+rand(-1,1))*.91)
+     velocity.y=plane.n.y<0?-rand(.4,2.23):rand(1.46,4.14)
+    }else velocity.y=rand(1.32,4.74)+q.dy*.47
     const scale=v(q.r-q.l,q.t-q.b,q.d+.032)
     if(rapid){scale.multiplyScalar(.7);velocity.multiplyScalar(.74)}
     return {c,velocity,scale,spin:v(rand(-5,5),rand(-6,6),rand(-6,6)),life:rapid?rand(.4,.72):rand(.85,1.67)}
   }):[]
-  const norm=spot?.plane.n||camera.position.clone().sub(point).normalize(),side=spot?.plane.u||v(norm.z,0,-norm.x).normalize()
+  const norm=plane?.n||camera.position.clone().sub(point).normalize(),side=plane?.u||v(norm.z,0,-norm.x).normalize()
   const bits=rapid?(spot?11:3):spot?42:15,flakes=rapid?(spot?5:2):spot?24:7,drift=(spot?1:.49)*scaleFx
   const sparks=Array.from({length:bits+flakes},(_,i)=>{
     let a=rand(0,6.283),r=rand(.8,5.7)*drift
     const velocity=norm.clone().multiplyScalar(rand(1.24,3.21)).addScaledVector(side,r*Math.sin(a))
-    velocity.addScaledVector(spot?.plane.v||v(0,1,0),r*Math.cos(a));velocity.y+=rand(.26,2.15)
+    velocity.addScaledVector(plane?.v||v(0,1,0),r*Math.cos(a));velocity.y+=rand(.26,2.15)
     return {velocity,sz:scaleFx*(i<bits?rand(.03,.112):rand(.098,.248)),life:rapid?rand(.22,.5):rand(.64,1.24),spin:rand(-4,4)}
   })
   const b=batch(brick,color,chips.length||1),f=batch(fleck,lit,flakes),ice=batch(rapid?pellet:snow,white,bits)
@@ -70,7 +73,7 @@ export function spray(scene,walls){
    }
   }
   for(let i=0;i<flakes;i++)f.setColorAt(i,new T.Color([0xffdb72,0xffffff,0x9df7ff][i%3]))
-  effects.push({point,norm,rapid,start:now,chips,sparks,b,f,ice,bits,floor:Math.min(point.y-.18,camera.position.y-1.63)})
+  effects.push({point,norm,rapid,start:now,chips,sparks,b,f,ice,bits,floor:Math.min(point.y-(spot?.pit?spot.depth:.18),camera.position.y-1.63)})
  }
  function update(camera,now){
   for(let f of [...flights]){

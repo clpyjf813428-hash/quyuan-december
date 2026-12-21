@@ -7,8 +7,8 @@ export function trigger({canvas,walk,fire,mode,hud,aim,center,ready,release,laun
  let auto=new URLSearchParams(location.search).get('fire')==='auto'
  let held=null,nextAt=0,burst=0,total=0,linger
  function hint(){
-  if(auto)return touch()?'机枪已开 · 按住扫射，滑动转向':'机枪已开 · 按住左键或 F 扫射，右键转向'
-  return touch()?'全校都能打！点「机枪」切换连发':'全校都能打！按 F 单发，按 G 切换机枪'
+  if(auto)return touch()?'按住扫射，滑动瞄准 · 地面也能挖':'按住左键或 F 扫射 · 右键瞄准 · R 复原'
+  return touch()?'连打两球能挖地！点「机枪」切换连发':'两球打穿楼板！F 单发 · G 机枪 · R 复原'
  }
  function paint(){
   hud.classList.toggle('automatic',auto)

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {cutter} from './fracture.js'
+import {excavation,rimMesh} from './excavation.js'
 import {RoundedBoxGeometry} from './bricks.js'
 // All masks are expressed in metres in the local tangent plane. The reference
 // geometry is immutable, even if a wall is unloaded and streamed in a second time.
@@ -22,7 +24,6 @@ const enamel=new T.MeshStandardMaterial({roughness:.39,metalness:.09})
 const shades=[0x70e5dc,0x5acada,0x9dedf2,0xd0f6f2,0x5ab8d7,0x8bd9ed,0xffce73]
 const shade=i=>new T.Color(shades[i])
 const tempColors=shades.map((_,i)=>shade(i))
-const wallSide=new T.MeshStandardMaterial({color:0xffffff,roughness:.87,vertexColors:true,side:T.DoubleSide})
 const contact=new T.MeshStandardMaterial({color:0x196884,roughness:.92})
 const panelGeo=new T.BoxGeometry(1,1,1)
 const corners=[[1,0],[0,1],[-1,0],[0,-1]]
@@ -172,98 +173,8 @@ function makeBlocks(p){
  group.name='SnowBricks'
  return group
 }
-function makeReveal(p,all){
- const s=p.plane,verts=[],colors=[]
- // Exposed returns are never coplanar with the original triangles.
- function edge(x,y,X,Y){
-  const v=pt(s,x,y,-.006),w=pt(s,X,Y,-.006),t=pt(s,X,Y,-p.reveal),u=pt(s,x,y,-p.reveal)
-  const pale=new T.Color(0xdbcabe),shade=new T.Color(0x51484b)
-  for(const [pos,c] of [[v,pale],[w,pale],[t,shade],[v,pale],[t,shade],[u,shade]]){
-   verts.push(pos.x,pos.y,pos.z);colors.push(c.r,c.g,c.b)
-  }
- }
- const filled=(i,j)=>all.some(o=>o.broken&&o.plane===s&&column(o,i,j))
- for(const v of p.tiles.values()){
-   const {l,r,t,b,i,j}=v
-   if(!filled(i-1,j))edge(l,b,l,t)
-   if(!filled(i+1,j))edge(r,t,r,b)
-   if(!filled(i,j-1))edge(r,b,l,b)
-   if(!filled(i,j+1))edge(l,t,r,t)
- }
- const g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- g.computeVertexNormals()
- const mesh=new T.Mesh(g,wallSide);mesh.receiveShadow=true;mesh.name='SnowReturns';return mesh
-}
 function discard(g){if(!g)return;g.removeFromParent();g.traverse(m=>{if(m.isInstancedMesh)m.dispose();else if(m.isMesh)m.geometry.dispose()})}
 
-// Rebuild just the triangles intersecting each broken footprint. Keep original
-// indices for every untouched face. Repeated cuts start from the same reference.
-function carve(mesh,g,holes){
- const faces=new Map(),index=indices(g),normal=vec(),e=vec()
- for(const p of holes){
-  const s=p.plane
-  walkFaces(mesh,g,p.hit,2.56,(a,b,c,start,i,j,k)=>{
-    const n=normal.subVectors(b,a).cross(e.subVectors(c,a)).normalize()
-    if(Math.abs(n.y)>.94||Math.abs(n.dot(s.n))<.9984)return
-    const va=project(s,a),vb=project(s,b),vc=project(s,c)
-    if(Math.max(va[2],vb[2],vc[2])< -p.depth||Math.min(va[2],vb[2],vc[2])>.041)return
-    if(n.dot(s.n)>.4&&Math.max(va[2],vb[2],vc[2])<-.06)return
-    let item=faces.get(start)
-    const source=item?.polys||[[[a.x,a.y,a.z,1,0,0],[b.x,b.y,b.z,0,1,0],[c.x,c.y,c.z,0,0,1]]]
-    const result=[]
-    let changed=false
-    for(const world of source){
-      const local=world.map(v=>[...project(s,{x:v[0],y:v[1],z:v[2]}),...v])
-      const [atFace,front]=split(local,2,.041,-1)
-      if(atFace.length<3){result.push(world);continue}
-      const [band,back]=split(atFace,2,-p.depth,1)
-      if(band.length<3){result.push(world);continue}
-      let polys=[band]
-      for(const rect of p.rects){
-        const remains=[]
-        for(const poly of polys){
-          if(poly.every(v=>v[0]<=rect[0])||poly.every(v=>v[0]>=rect[1])||poly.every(v=>v[1]<=rect[2])||poly.every(v=>v[1]>=rect[3])){remains.push(poly);continue}
-          const other=[]
-          const cut=crop(poly,rect,other)
-          if(!cut||area(cut)<1e-9){remains.push(poly);continue}
-          changed=true
-          remains.push(...other.filter(o=>area(o)>1e-10))
-        }
-        polys=remains
-      }
-      for(const poly of [...polys,front,back])if(poly.length>=3&&area(poly)>1e-10)result.push(poly.map(v=>v.slice(3)))
-    }
-    if(changed)faces.set(start,{indices:[i,j,k],polys:result})
-  })
- }
- if(!faces.size)return null
- const out=new T.BufferGeometry(),original=g.attributes.position.count,extra=[]
- const next=[],length=index?index.length:original
- for(let i=0;i<length;i+=3){
-   const face=faces.get(i)
-   if(!face){next.push(index?index[i]:i,index?index[i+1]:i+1,index?index[i+2]:i+2);continue}
-   for(let poly of face.polys){
-     const head=original+extra.length
-     for(let v of poly)extra.push([face.indices,v[3],v[4],v[5]])
-     for(let t=2;t<poly.length;t++)next.push(head,head+t-1,head+t)
-   }
- }
- for(let [name,att]of Object.entries(g.attributes)){
-   const n=att.itemSize,data=new Float32Array((original+extra.length)*n)
-   for(let i=0;i<original;i++)for(let k=0;k<n;k++)data[i*n+k]=att.getComponent(i,k)
-   for(let z=0;z<extra.length;z++){
-     const [[a,b,c],r,s,t]=extra[z]
-     for(let k=0;k<n;k++)data[(original+z)*n+k]=r*data[a*n+k]+s*data[b*n+k]+t*data[c*n+k]
-   }
-   out.setAttribute(name,new T.BufferAttribute(data,n))
- }
- out.setIndex(next)
- out.boundingBox=g.boundingBox?.clone()??null
- out.boundingSphere=g.boundingSphere?.clone()??null
- out.userData.iceCut=faces.size
- return out
-}
 function normalAt(hit){
  const n=hit.face.normal.clone()
  const m=hit.object.matrixWorld
@@ -290,7 +201,22 @@ function estimateBacking(nodes,s,hit){
  return {depth,back}
 }
 export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,notice}){
- const spots=[],seen=new Map(),modified=new Map()
+ const spots=[],modified=new Map()
+ const surfaces=new T.Group()
+ surfaces.name='雪球 · 开口与土层';scene.add(surfaces)
+ const cuts=cutter(modelRoot,surfaces,modified),earth=excavation(walk,spots,modelRoot)
+ const removedTrees=new Set()
+ const treeID=(x,z)=>x+'_'+z
+ const holeList=()=>spots.filter(p=>p.broken&&!p.tree&&!p.liquid)
+ function trees(){
+  const g=scene.getObjectByName('林木 · 季相')
+  if(!g)return
+  removedTrees.clear()
+  for(const p of spots)if(p.tree&&p.broken)removedTrees.add(treeID(p.tree.x,p.tree.z))
+  g.userData.felled=removedTrees
+  g.userData.fellVersion=(g.userData.fellVersion||0)+1
+  revision++;hotRay=null;invalidate()
+ }
  const skipBase=['c','lib','e','s','hotel','no1']
  let id=0,alarm,updating=false,revision=0,hotRay=null
  const getRoot=k=>k.startsWith('Court_')?modelRoot.getObjectByName(k):assets.get(k)
@@ -302,48 +228,11 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
    return arr
  }
  const visible=(key,root)=>!!root&&(root.nodes?root.nodes.some(alive):alive(root)&&root.parent)
- function revert(key){
-  const old=modified.get(key)
-  if(!old)return
-  for(const [m,src]of old){m.geometry.dispose();m.geometry=src}
-  modified.delete(key)
- }
- function rebuild(key,root,added=null){
-  if(key==='@surface')return
-  revision++
-  const append=added&&seen.get(key)===root&&visible(key,root)
-  if(!append)revert(key)
-  const owned=spots.filter(t=>t.key===key)
-  const holes=owned.filter(t=>t.broken)
-  if(visible(key,root)&&holes.length){
-    const edits=modified.get(key)||new Map()
-    const cuts=append?[added]:holes
-    root.updateWorldMatrix?.(true,true)
-    for(const m of nodesFor(key,root)){
-      const clipped=carve(m,m.geometry,cuts)
-      if(clipped){
-       if(!edits.has(m))edits.set(m,m.geometry)
-       else if(edits.get(m)!==m.geometry)m.geometry.dispose()
-       m.geometry=clipped
-      }
-    }
-    modified.set(key,edits)
-  }
-  for(const p of owned){
-    if(p.broken&&(!append||p===added||(p.plane===added.plane&&p.hit.distanceToSquared(added.hit)<25))){
-     discard(p.view);p.view=makeReveal(p,holes);scene.add(p.view)
-    }
-    p.view.visible=!!visible(key,root)
-  }
-  if(owned.length)seen.set(key,visible(key,root)?root:null);else seen.delete(key)
-  renderer.shadowMap.needsUpdate=true
-  invalidate()
- }
  function sync(){
-  for(const [k,old]of seen){
-    const root=getRoot(k),now=visible(k,root)?root:null
-    if(now!==old)rebuild(k,now)
-  }
+  if(!modified.size)return
+  const n=cuts.version
+  cuts.sync(holeList())
+  if(n!==cuts.version){revision++;hotRay=null;renderer.shadowMap.needsUpdate=true;invalidate()}
  }
  function next(){
   clearTimeout(alarm)
@@ -354,6 +243,7 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   let [x,z,y,yaw,pitch]=walk.view
   if(!removed.some(p=>Math.hypot(p.hit.x-x,p.hit.z-z)<3.5&&Math.abs(p.hit.y-y)<3.5))return
   if(Number.isFinite(walk.floor(x,z,y)))return
+  if(earth.pitAt(x,z,y))return
   // Prefer the entry side. Never push the walker through the other half of a wall.
   const dest=(u,v,h)=>{
     const a=walk.floor(u,v,h)
@@ -361,6 +251,7 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
     walk.studyGoto([u,v,a,yaw,pitch],false);return true
   }
   for(const p of removed){
+    if(p.tree||p.slab)continue
     const s=p.plane,[u,v]=project(s,vec(x,y,z))
     if(Math.abs(u-p.i*cell)>2.2||Math.abs(v-p.j*cell)>3)continue
     for(let d=.46;d<2.7;d+=.1)for(const shift of [0,.21,-.21,.5,-.5]){
@@ -384,9 +275,12 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
     spots.splice(i,1)
    }
    if(removed.length){
-     for(const key of new Set(removed.map(a=>a.key)))rebuild(key,getRoot(key))
-     clearBody(removed.filter(p=>!p.overlay))
-     notice(all?'已复原全部积木':removed.length+' 处已复原')
+     cuts.remove(removed)
+     if(removed.some(p=>p.tree))trees()
+     revision++;hotRay=null;renderer.shadowMap.needsUpdate=true
+     earth.recover(removed)
+     clearBody(removed)
+     notice(all?'已复原全部模型':removed.length+' 处已复原')
      invalidate()
    }
    next()
@@ -419,8 +313,8 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
  function worldHit(r){
   const sceneHits=[],candidates=[],nearPoint=vec()
   // Buildings, railings, pavement and foliage stop a shot. Ignore effects and the sky.
-  modelRoot.traverseVisible(m=>{
-    if(!m.isMesh||!m.material.visible||m.material.opacity<.035||m.material.name==='botanic_proxy')return
+  for(const root of [modelRoot,surfaces])root.traverseVisible(m=>{
+    if(!m.isMesh||m.material.visible===false||m.material.opacity<.035||m.material.name==='botanic_proxy')return
     if(!m.isInstancedMesh){
      if(boxFor(m).distanceToPoint(r.ray.origin)>range||!r.ray.intersectsBox(bounds))return
     }
@@ -437,7 +331,7 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   // current trunk/canopy instances to avoid a stale test after a teleport.
   const proxy=new T.Mesh(panelGeo,contact),matrix=new T.Matrix4(),sphere=new T.Sphere()
   for(let g of scene.children)if(g.visible&&g.name==='林木 · 季相')g.traverseVisible(m=>{
-    if(!m.isInstancedMesh||!m.material?.visible||m.geometry.attributes.position.count<3)return
+    if(!m.isInstancedMesh||!m.userData.snowTrees||!m.material?.visible||m.geometry.attributes.position.count<3)return
     if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere()
     proxy.geometry=m.geometry;proxy.material=m.material
     for(let i=0;i<m.count;i++){
@@ -456,9 +350,9 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   const n=hit.face?normalAt(hit):r.ray.direction.clone().negate()
   if(!(n.lengthSq()>.5))n.copy(r.ray.direction).negate()
   if(n.dot(r.ray.direction)>0)n.negate()
-  const info={key,point:hit.point,material:hit.object.material.name,normal:n,distance:hit.distance,object:hit.object}
-  // Geometry editing is limited to compatible walls. Every other physical
-  // surface still receives two-shot, tangent-aligned, non-destructive blocks.
+  const info={key,point:hit.point,material:hit.object.material.name||hit.object.name,normal:n,distance:hit.distance,object:hit.object,
+     tree:hit.object.userData.snowTrees?.[hit.instanceId],inSoil:hit.object.name==='覆土断面',lining:hit.object.name==='楼板断面',liquid:hit.object.material.name==='lake'}
+  // Prefer facade-aligned bricks for true walls, otherwise align the mask to the face.
   if(!key||!f&&(!['Landmarks','Teaching','Housing','Residence','Sports'].includes(type)||skipBase.includes(key))||hit.object.isInstancedMesh||Array.isArray(hit.object.material)||Math.abs(n.y)>.07||Math.abs(n.dot(r.ray.direction))<.105)return {...info,overlay:true}
   return {...info,normal:vec(n.x,0,n.z).normalize(),actual:n}
  }
@@ -489,23 +383,31 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   const v=vec().crossVectors(n,u).normalize()
   const s={p:hit.point.clone(),u,v,n,q:new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(u,v,n))}
   const tiles=new Map()
-  // Tight rosette for rails, boughs and furniture. The centre block is
-  // always at the ray hit, even on triangles thinner than a single stud.
-  const tight=hit.object?.isInstancedMesh||hit.distance<2.3
-  const radius=tight?1:hit.distance>38?3:2
-  const unit=tight?.176:cell
-  for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++){
-   const ring=Math.abs(i)+Math.abs(j)
-   if(ring>radius)continue
-   const x=i*unit,y=j*unit,h=unit*.499
-   tiles.set(hash(i,j),{i,j,dx:i,dy:j,x,y,l:x-h,r:x+h,b:y-h,t:y+h,d:unit*(.26+.115*(radius-ring)),color:ring?(31+3*i+7*j+ring*2)%6:6})
+  // Broad footprints on slabs, smaller ones on thin obstructions.
+  const slab=Math.abs(n.y)>.58
+  const tight=!slab&&(hit.tree||hit.distance<1.25)
+  const radius=slab||hit.inSoil?2:tight?1:3,unit=cell
+  const rects=[]
+  for(let j=-radius;j<=radius;j++){
+   const extent=Math.min(radius,radius+1-Math.abs(j))
+   rects.push([-(extent+.5)*unit,(extent+.5)*unit,(j-.5)*unit,(j+.5)*unit])
+   for(let i=-extent;i<=extent;i++){
+    const ring=Math.abs(i)+Math.abs(j)
+    const x=i*unit,y=j*unit,h=unit/2
+    tiles.set(hash(i,j),{i,j,dx:i,dy:j,x,y,l:x-h,r:x+h,b:y-h,t:y+h,d:unit*(.24+.07*(radius+1-ring)),color:ring?(71+3*i+7*j+ring*2)%6:6})
+   }
   }
-  for(let i=spots.length-1;i>=0;i--){
-   const prev=spots[i]
-   if(prev.overlay&&prev.broken&&prev.hit.distanceToSquared(s.p)<unit*unit*.36&&prev.plane.n.dot(n)>.965)
-    spots.splice(i,1)
+  const p={overlay:true,key:hit.key||'@surface',tiles,rects,plane:s,hit:s.p.clone(),id:++id,last:now,until:now+300000,broken:false,unit,
+           material:hit.material,liquid:hit.liquid,lining:hit.lining,tree:hit.tree?{x:hit.tree.x,z:hit.tree.z}:null,inSoil:hit.inSoil,i:0,j:0}
+  // Shooting a pit wall expands the excavation laterally instead of
+  // producing a see-through seam leading to the underside of the map.
+  if(hit.inSoil&&!slab){
+   const parent=hit.object.userData.iceOwner
+   const a=parent.plane
+   const centre=s.p.clone().addScaledVector(s.n,-.54)
+   centre.addScaledVector(a.n,-a.n.dot(centre.clone().sub(a.p)))
+   p.extend={...a,p:centre}
   }
-  const p={overlay:true,key:'@surface',tiles,plane:s,hit:s.p.clone(),id:++id,last:now,until:now+300000,broken:false,unit}
   p.view=makeBlocks(p);scene.add(p.view);spots.push(p)
   next();invalidate();return p
  }
@@ -516,10 +418,24 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
    const p=hit.spot
    if(!spots.includes(p)||p.broken)return null
    p.broken=true;p.until=now+300000;p.last=now
-   if(p.overlay){
-    discard(p.view);p.view=new T.Group();p.view.visible=false
-    invalidate()
-   }else rebuild(p.key,getRoot(p.key),p)
+   discard(p.view)
+   if(p.tree||p.liquid){
+    p.view=new T.Group();p.view.visible=false
+    if(p.tree)trees()
+    if(p.liquid){spots.splice(spots.indexOf(p),1);p.until=now}
+
+   }else{
+    if(p.extend){
+     p.burstPlane=p.plane;p.plane=p.extend;p.hit=p.extend.p.clone()
+    }
+    earth.prepare(p)
+    cuts.add(p,holeList().filter(q=>q!==p))
+    // An isolated railing, chair or fragment of an earlier rim must not
+    // grow a full-size floating frame around its former location.
+    p.view=p.finish?rimMesh(p,pt):new T.Group()
+    surfaces.add(p.view);p.view.updateMatrixWorld(true)
+   }
+   renderer.shadowMap.needsUpdate=true;hotRay=null;revision++;invalidate()
    next()
    return p
   }
@@ -527,27 +443,33 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   const root=getRoot(hit.key)
   if(!visible(hit.key,root))return coat(hit,now)
   const key=hit.key
-  let s=spots.find(a=>a.key===key&&Math.abs(a.plane.n.dot(hit.normal))>.9996&&Math.abs(project(a.plane,hit.point)[2])<.031)?.plane
+  let s=spots.find(a=>!a.overlay&&a.key===key&&Math.abs(a.plane.n.dot(hit.normal))>.9996&&Math.abs(project(a.plane,hit.point)[2])<.031)?.plane
   if(!s)s=frame(hit.point,hit.normal)
   const nodes=nodesFor(key,root)
   const parts=imprint(s,nodes,spots,hit.point)
   if(!parts)return coat(hit,now)
   const [x,y]=project(s,hit.point),{depth,back}=estimateBacking(nodes,s,hit.point)
   const reach=clamp(back-.235,0,.91),reveal=clamp(Math.min(reach+.18,back-.01),.03,1.09)
-  const p={...parts,key,plane:s,hit:hit.point.clone(),depth,reach,reveal,i:Math.round(x/cell),j:Math.round(y/cell),id:++id,last:now,until:now+300000,broken:false}
+  const p={...parts,material:hit.material,key,plane:s,hit:hit.point.clone(),depth,reach,reveal,i:Math.round(x/cell),j:Math.round(y/cell),id:++id,last:now,until:now+300000,broken:false}
   p.view=makeBlocks(p)
   scene.add(p.view)
   spots.push(p)
-  seen.set(key,root)
   clearBody([p])
   next();invalidate();return p
  }
- function step(x,z,y,floor){
+ function step(x,z,y,floor,motion){
    if(!spots.length)return floor
+   if(motion&&earth.wetAt(motion.fromX,motion.fromZ,y))return NaN
+   floor=earth.surface(x,z,y,floor,motion)
+   if(Number.isFinite(floor)&&floor<y-.24)return floor
    let gap=false
    for(const p of spots){
-     if(p.overlay||!p.view.visible||Math.abs(p.hit.x-x)>2.4||Math.abs(p.hit.z-z)>2.4||y>p.hit.y+1.5||y+1.7<p.hit.y-1.5)continue
+     if(p.slab||p.tree||p.liquid||!p.view.visible||Math.abs(p.hit.x-x)>2.4||Math.abs(p.hit.z-z)>2.4||y>p.hit.y+1.5||y+1.7<p.hit.y-1.5)continue
      const s=p.plane,u=(x-s.p.x)*s.u.x+(z-s.p.z)*s.u.z,d=(x-s.p.x)*s.n.x+(z-s.p.z)*s.n.z,v=y-s.p.y
+     if(p.overlay){
+       if(p.broken&&!Number.isFinite(floor)&&d>=-p.depth-.08&&d<.27&&Math.abs(u)<1.22&&v<.85&&v> -2.61)gap=true
+       continue
+     }
      if(!p.broken){
        if(d<-.09||d>.48)continue
        for(const q of p.tiles.values())if(d<q.d+.145&&u>=q.l-.137&&u<=q.r+.137&&q.b<v+1.69&&q.t>v+.3)return NaN
@@ -563,11 +485,17 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
        if(clear)gap=true
      }
    }
-   return gap?y:floor
+   return gap?earth.descend(x,z,y):floor
  }
+ step.gravity=earth.descend
+ step.rescue=earth.rescue
+ step.wetAt=earth.wetAt
+ step.covered=earth.covered
+ Object.defineProperty(step,'revision',{get:()=>revision})
+ step.felled=(x,z)=>removedTrees.size&&removedTrees.has(treeID(x,z))
  const refresh=()=>{expire(false);invalidate()}
  document.addEventListener('visibilitychange',refresh)
  window.addEventListener('pageshow',refresh)
  window.addEventListener('focus',refresh)
- return {pick,apply,spots,modified,sync,step,reset:()=>expire(true),testPoint:pt}
+ return {pick,apply,spots,modified,cuts,surfaces,sync,step,reset:()=>expire(true),testPoint:pt}
 }
