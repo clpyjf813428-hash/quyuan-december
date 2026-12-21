@@ -181,7 +181,6 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
    if(!greeted&&$('loading').hidden){
     greeted=true
     const bridge=walk.stop===1&&new URLSearchParams(location.search).get('look')==='down'
-    if(bridge)walk.studyGoto([...walk.view.slice(0,4),-1.23],false)
     notice(bridge?(compact?'按住雪花打穿桥面 · 落水后点复原':'按住 F 打穿桥面 · 落水后按 R 上岸'):control.hint(),4250)
    }
    previous.copy(camera.position)

@@ -15,6 +15,9 @@ exports.walking=function(walk,modules){
   '}',
   'if(!ride)eye=descent.tick('
  ].join('\n    '))
+ // Resolve the dedicated bridge view as part of placement. A slow new
+ // tab may finish its loading screen after the first walk frame has slept.
+ walk=patch(walk,'pitch=rad(up);',"pitch=i===1&&new URLSearchParams(location.search).get('look')==='down'?-1.23:rad(up);")
  // A return visit should spawn beside a surviving hole, not inside it.
  walk=patch(walk,'let y=step(px,pz,base),xx=px,zz=pz;',[
    'const spawn=(u,v)=>{',
