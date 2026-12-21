@@ -1,0 +1,26 @@
+{
+ "schema": "quyuan.handoff.v1",
+ "revision": "2026-12-21",
+ "project": "曲园十二月 · 公开接口示例",
+ "milestones": [
+  "西操校订",
+  "雪球派对",
+  "MC 63.4",
+  "闭馆铃 1.1.0"
+ ],
+ "next": [
+  "按项目需要替换本地清单。"
+ ],
+ "artifacts": {
+  "api": {
+   "path": "qy.py",
+   "description": "通用 CLI 与 MCP",
+   "sha256": "0a0dd0ded9edac02436f4ca1d2b334f326ead0cfe305c9c27ce8c866e6f8b55c"
+  },
+  "notes": {
+   "path": "HANDOFF.md",
+   "description": "公开项目说明",
+   "sha256": "979d859e199fd53ff37fba4e0ebd1a75e9674b68ca964a224d41d02bc64dc0a5"
+  }
+ }
+}
