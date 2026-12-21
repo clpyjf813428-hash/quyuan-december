@@ -2,7 +2,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from './bricks.js'
 // All masks are expressed in metres in the local tangent plane. The reference
 // geometry is immutable, even if a wall is unloaded and streamed in a second time.
-const vec=(...a)=>new T.Vector3(...a),cell=.397,half=cell/2,range=98
+const vec=(...a)=>new T.Vector3(...a),cell=.397,half=cell/2,range=2400
 const clamp=T.MathUtils.clamp
 const hash=(x,y)=>x*16000+y
 
@@ -27,8 +27,8 @@ const contact=new T.MeshStandardMaterial({color:0x196884,roughness:.92})
 const panelGeo=new T.BoxGeometry(1,1,1)
 const corners=[[1,0],[0,1],[-1,0],[0,-1]]
 const tick=()=>Date.now()
-const project=(s,v)=>[(v.x-s.p.x)*s.u.x+(v.z-s.p.z)*s.u.z,v.y-s.p.y,(v.x-s.p.x)*s.n.x+(v.z-s.p.z)*s.n.z]
-const pt=(s,x,y,z=0)=>s.p.clone().addScaledVector(s.u,x).addScaledVector(up,y).addScaledVector(s.n,z)
+const project=(s,v)=>s.v ? [s.u.dot(v.clone().sub(s.p)),s.v.dot(v.clone().sub(s.p)),s.n.dot(v.clone().sub(s.p))] : [(v.x-s.p.x)*s.u.x+(v.z-s.p.z)*s.u.z,v.y-s.p.y,(v.x-s.p.x)*s.n.x+(v.z-s.p.z)*s.n.z]
+const pt=(s,x,y,z=0)=>s.p.clone().addScaledVector(s.u,x).addScaledVector(s.v||up,y).addScaledVector(s.n,z)
 function frame(p,n){
  const u=vec(n.z,0,-n.x)
  return {p:p.clone(),n,u,q:new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(u,up,n))}
@@ -309,6 +309,7 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   modified.delete(key)
  }
  function rebuild(key,root){
+  if(key==="@surface")return
   revert(key)
   const owned=spots.filter(t=>t.key===key)
   const holes=owned.filter(t=>t.broken)
@@ -375,8 +376,8 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
    }
    if(removed.length){
      for(const key of new Set(removed.map(a=>a.key)))rebuild(key,getRoot(key))
-     clearBody(removed)
-     notice(all?'已复原全部墙面':removed.length+' 处墙面已复原')
+     clearBody(removed.filter(p=>!p.overlay))
+     notice(all?'已复原全部积木':removed.length+' 处已复原')
      invalidate()
    }
    next()
@@ -389,7 +390,7 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   const sceneHits=[],candidates=[],nearPoint=vec()
   // Buildings, railings, pavement and foliage stop a shot. Ignore effects and the sky.
   modelRoot.traverseVisible(m=>{
-    if(!m.isMesh||!m.material.visible||m.material.opacity<.035||m.userData.skipPhysics&&m.material.name==='botanic_proxy')return
+    if(!m.isMesh||!m.material.visible||m.material.opacity<.035||m.material.name==='botanic_proxy')return
     if(!m.isInstancedMesh){
      if(boxFor(m).distanceToPoint(camera.position)>range||!r.ray.intersectsBox(bounds))return
     }
@@ -406,7 +407,7 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   // current trunk/canopy instances to avoid a stale test after a teleport.
   const proxy=new T.Mesh(panelGeo,contact),matrix=new T.Matrix4(),sphere=new T.Sphere()
   for(let g of scene.children)if(g.visible&&g.name==='林木 · 季相')g.traverseVisible(m=>{
-    if(!m.isInstancedMesh||!m.material?.visible||m.geometry.attributes.position.count<=6)return
+    if(!m.isInstancedMesh||!m.material?.visible||m.geometry.attributes.position.count<3)return
     if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere()
     proxy.geometry=m.geometry;proxy.material=m.material
     for(let i=0;i<m.count;i++){
@@ -422,14 +423,14 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   const hit=sceneHits.sort((a,b)=>a.distance-b.distance)[0]
   let distance=hit?.distance??range,best=null
   for(const p of spots){
-    if(!p.view.visible)continue
+    if(!p.view.visible||p.broken)continue
     // Surface ownership also applies in the small bevel/gap between adjacent bricks.
     const s=p.plane,angle=s.n.dot(r.ray.direction)
     if(Math.abs(angle)>.00001){
      const d=s.n.dot(s.p.clone().sub(r.ray.origin))/angle
      if(d>=0&&d<=distance+.027){
        const xyz=r.ray.at(d,vec()),[x,y]=project(s,xyz)
-       if(contains(p,x,y,.0001)){
+       if(p.overlay?p.tiles.has(hash(Math.round(x/p.unit),Math.round(y/p.unit))):contains(p,x,y,.0001)){
          distance=d;best={point:xyz,spot:p,blocked:p.broken}
        }
      }
@@ -443,12 +444,35 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   if(best)return best
   if(!hit)return {point:r.ray.at(46,vec()),blocked:true,miss:true}
   const key=owner(hit.object),f=key?.startsWith('Court_'),type=assets.get(key)?.group
-  const n=normalAt(hit)
+  const n=hit.face?normalAt(hit):r.ray.direction.clone().negate()
+  if(!(n.lengthSq()>.5))n.copy(r.ray.direction).negate()
   if(n.dot(r.ray.direction)>0)n.negate()
-  const info={key,point:hit.point,material:hit.object.material.name}
-  if(!key||!f&&(!['Landmarks','Teaching','Housing','Residence','Sports'].includes(type)||skipBase.includes(key))||hit.object.isInstancedMesh||Math.abs(n.y)>.07||Math.abs(n.dot(r.ray.direction))<.105)return {...info,blocked:true,loading:skipBase.includes(key)}
-  n.y=0;n.normalize()
-  return {...info,normal:n}
+  const info={key,point:hit.point,material:hit.object.material.name,normal:n,distance,object:hit.object}
+  // Geometry editing is limited to compatible walls. Every other physical
+  // surface still receives two-shot, tangent-aligned, non-destructive blocks.
+  if(!key||!f&&(!['Landmarks','Teaching','Housing','Residence','Sports'].includes(type)||skipBase.includes(key))||hit.object.isInstancedMesh||Array.isArray(hit.object.material)||Math.abs(n.y)>.07||Math.abs(n.dot(r.ray.direction))<.105)return {...info,overlay:true}
+  return {...info,normal:vec(n.x,0,n.z).normalize(),actual:n}
+ }
+ function coat(hit,now){
+  const n=(hit.actual||hit.normal).clone().normalize()
+  const u=vec().crossVectors(Math.abs(n.y)>.96?vec(0,0,-1):up,n).normalize()
+  const v=vec().crossVectors(n,u).normalize()
+  const s={p:hit.point.clone(),u,v,n,q:new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(u,v,n))}
+  const tiles=new Map()
+  // Tight rosette for rails, boughs and furniture. The centre block is
+  // always at the ray hit, even on triangles thinner than a single stud.
+  const tight=hit.object?.isInstancedMesh||hit.distance<2.3
+  const radius=tight?1:hit.distance>38?3:2
+  const unit=tight?.176:cell
+  for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++){
+   const ring=Math.abs(i)+Math.abs(j)
+   if(ring>radius)continue
+   const x=i*unit,y=j*unit,h=unit*.499
+   tiles.set(hash(i,j),{i,j,dx:i,dy:j,x,y,l:x-h,r:x+h,b:y-h,t:y+h,d:unit*(.26+.115*(radius-ring)),color:ring?(31+3*i+7*j+ring*2)%6:6})
+  }
+  const p={overlay:true,key:'@surface',tiles,plane:s,hit:s.p.clone(),id:++id,last:now,until:now+300000,broken:false,unit}
+  p.view=makeBlocks(p);scene.add(p.view);spots.push(p)
+  next();invalidate();return p
  }
  function apply(hit){
   if(hit.blocked)return null
@@ -457,18 +481,22 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
    const p=hit.spot
    if(!spots.includes(p)||p.broken)return null
    p.broken=true;p.until=now+300000;p.last=now
-   rebuild(p.key,getRoot(p.key))
+   if(p.overlay){
+    discard(p.view);p.view=new T.Group();p.view.visible=false
+    invalidate()
+   }else rebuild(p.key,getRoot(p.key))
    next()
    return p
   }
+  if(hit.overlay)return coat(hit,now)
   const root=getRoot(hit.key)
-  if(!visible(hit.key,root))return null
+  if(!visible(hit.key,root))return coat(hit,now)
   const key=hit.key
   let s=spots.find(a=>a.key===key&&Math.abs(a.plane.n.dot(hit.normal))>.9996&&Math.abs(project(a.plane,hit.point)[2])<.031)?.plane
   if(!s)s=frame(hit.point,hit.normal)
   const nodes=nodesFor(key,root)
   const parts=imprint(s,nodes,spots,hit.point)
-  if(!parts)return null
+  if(!parts)return coat(hit,now)
   const [x,y]=project(s,hit.point),{depth,back}=estimateBacking(nodes,s,hit.point)
   const reach=clamp(back-.235,0,.91),reveal=clamp(Math.min(reach+.18,back-.01),.03,1.09)
   const p={...parts,key,plane:s,hit:hit.point.clone(),depth,reach,reveal,i:Math.round(x/cell),j:Math.round(y/cell),id:++id,last:now,until:now+300000,broken:false}
@@ -483,7 +511,7 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
    if(!spots.length)return floor
    let gap=false
    for(const p of spots){
-     if(!p.view.visible||Math.abs(p.hit.x-x)>2.4||Math.abs(p.hit.z-z)>2.4||y>p.hit.y+1.5||y+1.7<p.hit.y-1.5)continue
+     if(p.overlay||!p.view.visible||Math.abs(p.hit.x-x)>2.4||Math.abs(p.hit.z-z)>2.4||y>p.hit.y+1.5||y+1.7<p.hit.y-1.5)continue
      const s=p.plane,u=(x-s.p.x)*s.u.x+(z-s.p.z)*s.u.z,d=(x-s.p.x)*s.n.x+(z-s.p.z)*s.n.z,v=y-s.p.y
      if(!p.broken){
        if(d<-.09||d>.48)continue

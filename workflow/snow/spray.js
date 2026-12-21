@@ -44,12 +44,12 @@ export function spray(scene,walls){
     const scale=v(q.r-q.l,q.t-q.b,q.d+.032)
     return {c,velocity,scale,spin:v(rand(-5,5),rand(-6,6),rand(-6,6)),life:rand(.85,1.67)}
   }):[]
-  const norm=spot?.plane.n||camera.position.clone().sub(point).normalize(),side=v(norm.z,0,-norm.x).normalize()
+  const norm=spot?.plane.n||camera.position.clone().sub(point).normalize(),side=spot?.plane.u||v(norm.z,0,-norm.x).normalize()
   const bits=spot?42:15,flakes=spot?24:7,drift=spot?1:.49
   const sparks=Array.from({length:bits+flakes},(_,i)=>{
     let a=rand(0,6.283),r=rand(.8,5.7)*drift
     const velocity=norm.clone().multiplyScalar(rand(1.24,3.21)).addScaledVector(side,r*Math.sin(a))
-    velocity.y+=r*Math.cos(a)+rand(.26,2.15)
+    velocity.addScaledVector(spot?.plane.v||v(0,1,0),r*Math.cos(a));velocity.y+=rand(.26,2.15)
     return {velocity,sz:i<bits?rand(.03,.112):rand(.098,.248),life:rand(.64,1.24),spin:rand(-4,4)}
   })
   const b=batch(brick,color,chips.length||1),f=batch(fleck,lit,flakes),ice=batch(snow,white,bits)

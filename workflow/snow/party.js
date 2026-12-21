@@ -7,7 +7,7 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
  const ret=$('reticle'),bag=$('carry'),fire=$('cast'),undo=$('undo'),avatar=$('companion'),hint=$('snowNotice'),clock=$('deadline')
  let greeted=false,cam,stowed=false,clean=false,gesture=null,timer,queue=null,previous,readout='',audio=null,enabled=true
  const aim=new T.Vector2()
- function live(){return walk.active&&!walk.studySit&&!clean&&!stowed}
+ function live(){return walk.active&&!clean&&!stowed}
  const penguin=companion(avatar,{on:live})
  function notice(text,duration=1850){
    clearTimeout(timer);hint.hidden=false;hint.textContent=text
@@ -68,7 +68,6 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
    if(!live()||!cam||document.hidden||!$('loading').hidden)return
    if(fx.busy){queue=pos;return}
    const hit=walls.pick(cam,pos)
-   if(hit.loading){notice('精细楼体载入中，请稍候');return}
    const start=performance.now()
    penguin.kick(start)
    wake();tone(339,78,.177,.082)
@@ -87,9 +86,9 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
         tone(523,530,.16,.049);tone(784,782,.245,.047,.06)
         notice('再打一次这里，弹开积木',2050)
       }
-     }else if(hit.spot?.broken)notice('这里已打开，试试旁边的墙')
-     else if(!hit.miss)notice('瞄准建筑墙面试试')
-     else notice('靠近一点，瞄准墙面')
+     }else if(hit.spot?.broken)notice('再往前打一次')
+     else if(!hit.miss)notice('换个落点再试试')
+     else notice('瞄准校园里的任意物体')
      count();return spot
    })
    invalidate()
@@ -145,7 +144,7 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
      else if(dist>.002)penguin.walk()
    }else previous=camera.position.clone()
    if(!greeted&&$('loading').hidden){
-    greeted=true;notice(matchMedia('(pointer:coarse)').matches?'滑动瞄准，同一处打两次':'点击墙面，或按 F 连发两球',5500)
+    greeted=true;notice(matchMedia('(pointer:coarse)').matches?'全校都能打！瞄准同一处打两次':'全校都能打！点场景或按 F 连发两球',5500)
    }
    previous.copy(camera.position)
    if(walk.terrain&&!walk.terrain.ice)walk.terrain.ice=walls.step
