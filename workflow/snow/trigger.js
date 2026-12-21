@@ -1,0 +1,90 @@
+// One input owns each stream. Schedule against the scene's own frame clock,
+// so throttling, tab switches and a late frame never build up a burst to repay.
+const period=1000/8
+export function trigger({canvas,walk,fire,mode,hud,aim,center,ready,release,launch,invalidate,notice}){
+ const label=fire.querySelector('span')
+ const touch=()=>matchMedia('(pointer:coarse)').matches
+ let auto=new URLSearchParams(location.search).get('fire')==='auto'
+ let held=null,nextAt=0,burst=0,total=0,linger
+ function hint(){
+  if(auto)return touch()?'机枪已开 · 按住扫射，滑动转向':'机枪已开 · 按住左键或 F 扫射，右键转向'
+  return touch()?'全校都能打！点「机枪」切换连发':'全校都能打！按 F 单发，按 G 切换机枪'
+ }
+ function paint(){
+  hud.classList.toggle('automatic',auto)
+  mode.setAttribute('aria-pressed',String(auto))
+  mode.title=auto?'机枪已开，点击切回单发（G）':'切换至机枪，按住连发（G）'
+  fire.title=auto?'按住左键或 F 扫射，右键拖动转向':'鼠标点击命中处，或按 F 发射'
+  fire.setAttribute('aria-label',auto?'按住连发雪球':'发射雪球')
+  label.textContent=auto?'扫射':'发射'
+ }
+ function stop(immediate=false){
+  const prev=held
+  held=null
+  clearTimeout(linger)
+  hud.classList.remove('spraying')
+  if(prev?.el?.hasPointerCapture(prev.id))prev.el.releasePointerCapture(prev.id)
+  if(!immediate&&prev&&burst>0)linger=setTimeout(paint,650)
+  else paint()
+ }
+ function toggle(){
+  stop(true);release();auto=!auto;paint()
+  notice(auto?hint():'已切回单发 · 同一处打两次',2300)
+  invalidate()
+ }
+ function tick(now){
+  if(!held)return
+  if(!ready()||now-nextAt>620){stop(true);return}
+  if(now>=nextAt){
+   // The next shot samples the current aim. Never replay queued pointer moves.
+   nextAt=Math.max(nextAt+period,now+period*.55)
+   if(launch()){
+    total++;burst++
+    label.textContent=burst<1000?burst+' 发':'999+'
+   }
+  }
+  invalidate()
+ }
+ function start(owner){
+  if(held||!auto||!ready())return
+  held=owner;burst=0;clearTimeout(linger)
+  hud.classList.add('spraying')
+  nextAt=performance.now();tick(nextAt)
+ }
+ function down(e){
+  if(!auto||!ready()||e.button!==0)return
+  const el=e.currentTarget
+  if(el===canvas&&e.pointerType==='touch')return
+  // Left-drag paints the scene. Leave right-drag and ordinary touch gestures
+  // to the walker, including use of the other thumb on the movement pad.
+  e.preventDefault();e.stopImmediatePropagation()
+  if(held)return
+  canvas.focus({preventScroll:true})
+  if(el===canvas)aim(e.clientX,e.clientY);else center()
+  el.setPointerCapture(e.pointerId)
+  start({el,id:e.pointerId,x:e.clientX,y:e.clientY})
+ }
+ function move(e){
+  if(held?.id!==e.pointerId)return
+  if(e.pointerType==='mouse'&&!(e.buttons&1)){stop();return}
+  e.stopImmediatePropagation()
+  if(held.el===canvas)aim(e.clientX,e.clientY)
+  else{
+   walk.snowLook(e.clientX-held.x,e.clientY-held.y)
+   held.x=e.clientX;held.y=e.clientY;center()
+  }
+ }
+ const up=e=>{if(held?.id===e.pointerId)stop()}
+ for(const el of [canvas,fire]){
+  el.addEventListener('pointerdown',down,true)
+  el.addEventListener('pointermove',move,true)
+  el.addEventListener('lostpointercapture',up)
+ }
+ for(const name of ['pointerup','pointercancel'])window.addEventListener(name,up,true)
+ window.addEventListener('keyup',e=>{if(e.code==='KeyF'&&held?.key)stop()},true)
+ fire.addEventListener('contextmenu',e=>e.preventDefault())
+ mode.onclick=e=>{e.preventDefault();toggle();canvas.focus({preventScroll:true})}
+ paint()
+ return {hint,toggle,stop,tick,press:()=>start({key:true}),
+  get auto(){return auto},get firing(){return !!held},get burst(){return burst},get total(){return total}}
+}

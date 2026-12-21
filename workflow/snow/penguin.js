@@ -86,10 +86,11 @@ export function companion(canvas,inputs){
  head.rotation.y=-.342
  body.rotation.y=-.23
  const gun=group(avatar,-.51,-.61,.926)
- const muzzle=group(gun,-.98,.96,.24)
  gun.rotation.z=-.12
  const axis=new T.Vector3(-.8,.72,-.44).normalize()
- gun.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis)
+ const singleAngle=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis)
+ const volleyAngle=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(-.76,.67,.72).normalize())
+ gun.quaternion.copy(singleAngle)
  function pot(r,t,h,y,c){
   return shape(new T.CylinderGeometry(r,t,h,48),gun,c,0,y,0)
  }
@@ -100,6 +101,17 @@ export function companion(canvas,inputs){
  ring(0x137e90,.459,.07,.55);ring(aqua,.495,.081,.676);ring(0xb4fff5,.492,.065,.72)
  pot(.46,.43,.106,.695,night)
  const ball=oval(gun,white,0,.965,0,.443,.448,.443,19)
+ // The same penguin quick-loads a rotating three-tube snow launcher.
+ const rotor=group(gun,0,.72,0)
+ const barrels=[]
+ for(let i=0;i<3;i++){
+  const a=2*i*pi/3
+  const slot=group(rotor,Math.cos(a)*.245,0,Math.sin(a)*.245)
+  shape(new T.CylinderGeometry(.219,.209,.42,22),slot,blue,0,.17,0)
+  shape(new T.CylinderGeometry(.224,.222,.095,22),slot,i===0?shine:aqua,0,.35,0)
+  shape(new T.CylinderGeometry(.181,.181,.031,22),slot,night,0,.396,0)
+  barrels.push(oval(slot,white,0,.454,0,.163,.168,.163,19))
+ }
  const foot=oval(body,down,-.53,-.72,.91,.61,.292,.209)
  foot.rotation.z=.54
  const fin=oval(body,night,-.51,-.677,.99,.505,.266,.225)
@@ -112,7 +124,7 @@ export function companion(canvas,inputs){
  const sun=new T.DirectionalLight(0xfff0d7,2.27);sun.position.set(-4,7,5);scene.add(sun)
  const edge=new T.DirectionalLight(0x9bffff,3.2);edge.position.set(4,2,-4);scene.add(edge)
  const key=new T.DirectionalLight(0xeeffff,.68);key.position.set(1,.3,5);scene.add(key)
- let w=0,last=-1,then=-1e6,moving=0,sway=0,back=0
+ let w=0,last=-1,then=-1e6,moving=0,sway=0,back=0,slot=0
  const calm=matchMedia('(prefers-reduced-motion:reduce)').matches
  const render=t=>{
   if(document.hidden||canvas.hidden||!inputs.on())return
@@ -122,7 +134,14 @@ export function companion(canvas,inputs){
   let size=Math.min(870,Math.ceil(canvas.clientWidth*Math.min(2.2,devicePixelRatio*1.48)))
   if(!size||size<8)return
   if(size!==w){w=size;renderer.setSize(w,w,false)}
-  const kick=Math.max(0,1-dt/414),push=Math.sin(Math.min(1,dt/420)*pi)*kick*1.73
+  const rapid=inputs.auto(),recoil=rapid?119:414
+  const kick=Math.max(0,1-dt/recoil),push=Math.sin(Math.min(1,dt/recoil)*pi)*kick*(calm?.18:rapid?.8:1.73)
+  gun.quaternion.copy(rapid?volleyAngle:singleAngle)
+  ball.visible=!rapid;rotor.visible=rapid
+  if(rapid){
+   rotor.rotation.y=(slot-(calm?0:1-T.MathUtils.smoothstep(dt,0,120)))*2*pi/3
+   for(let i=0;i<3;i++)barrels[i].scale.setScalar(.165*(i===slot?T.MathUtils.smoothstep(dt,15,114):1))
+  }
   const closed=blink<126&&!calm
   lids.forEach(q=>q.visible=closed);orbs.forEach(q=>q.visible=!closed)
   let idle=calm?0:Math.sin(t*.0033)
@@ -136,10 +155,10 @@ export function companion(canvas,inputs){
   tail.rotation.z=.42-.041*idle+push*.46
   beak.position.y=-.26+.018*push
   ball.scale.setScalar(.443*Math.min(1,Math.max(.001,(dt-95)/231)))
-  gun.position.set(-.51+push*.19,-.61-push*.11,.926)
+  gun.position.set(-.51+push*.19,(rapid?-.525:-.61)-push*.11,.926)
   renderer.render(scene,cam)
  }
  const tick=t=>{render(t);requestAnimationFrame(tick)}
  requestAnimationFrame(tick)
- return {kick(t){then=t},walk(){moving=performance.now()},look(v){sway=T.MathUtils.clamp(sway+v*.00041,-.098,.098)}}
+ return {kick(t){then=t;if(inputs.auto())slot=(slot+1)%3},walk(){moving=performance.now()},look(v){sway=T.MathUtils.clamp(sway+v*.00041,-.098,.098)}}
 }

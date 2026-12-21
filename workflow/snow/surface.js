@@ -292,7 +292,7 @@ function estimateBacking(nodes,s,hit){
 export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,notice}){
  const spots=[],seen=new Map(),modified=new Map()
  const skipBase=['c','lib','e','s','hotel','no1']
- let id=0,alarm,updating=false
+ let id=0,alarm,updating=false,revision=0,hotRay=null
  const getRoot=k=>k.startsWith('Court_')?modelRoot.getObjectByName(k):assets.get(k)
  const nodesFor=(key,root)=>{
    if(!root)return []
@@ -308,22 +308,31 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   for(const [m,src]of old){m.geometry.dispose();m.geometry=src}
   modified.delete(key)
  }
- function rebuild(key,root){
-  if(key==="@surface")return
-  revert(key)
+ function rebuild(key,root,added=null){
+  if(key==='@surface')return
+  revision++
+  const append=added&&seen.get(key)===root&&visible(key,root)
+  if(!append)revert(key)
   const owned=spots.filter(t=>t.key===key)
   const holes=owned.filter(t=>t.broken)
   if(visible(key,root)&&holes.length){
-    const edits=new Map()
+    const edits=modified.get(key)||new Map()
+    const cuts=append?[added]:holes
     root.updateWorldMatrix?.(true,true)
     for(const m of nodesFor(key,root)){
-      const clipped=carve(m,m.geometry,holes)
-      if(clipped){edits.set(m,m.geometry);m.geometry=clipped}
+      const clipped=carve(m,m.geometry,cuts)
+      if(clipped){
+       if(!edits.has(m))edits.set(m,m.geometry)
+       else if(edits.get(m)!==m.geometry)m.geometry.dispose()
+       m.geometry=clipped
+      }
     }
     modified.set(key,edits)
   }
   for(const p of owned){
-    if(p.broken){discard(p.view);p.view=makeReveal(p,holes);scene.add(p.view)}
+    if(p.broken&&(!append||p===added||(p.plane===added.plane&&p.hit.distanceToSquared(added.hit)<25))){
+     discard(p.view);p.view=makeReveal(p,holes);scene.add(p.view)
+    }
     p.view.visible=!!visible(key,root)
   }
   if(owned.length)seen.set(key,visible(key,root)?root:null);else seen.delete(key)
@@ -383,18 +392,39 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
    next()
   }finally{updating=false}
  }
- function pick(camera,ndc){
+ // Cache only the fixed scenery under a stationary crosshair. Moving, turning,
+ // hidden targets, carving or an expiring wall invalidate the ray. Brick hits
+ // are always recomputed, even when several balls share one trajectory.
+ function pick(camera,ndc,rapid=false){
   if(spots.some(p=>p.until<=tick()))expire(false)
   camera.updateMatrixWorld()
   const r=new T.Raycaster();r.setFromCamera(ndc,camera);r.far=range
+  const fixed=staticHit(r,rapid),when=revision
+  const aim=liveHit(r,fixed)
+  if(!rapid)return aim
+  return {...aim,atImpact:()=>{
+   const changed=when!==revision||(fixed.object&&!alive(fixed.object))
+   return liveHit(r,changed?staticHit(r,true):fixed)
+  }}
+ }
+ function staticHit(r,cache){
+  if(!cache)return worldHit(r)
+  const now=performance.now()
+  if(hotRay&&hotRay.rev===revision&&now-hotRay.time<285&&
+     hotRay.ray.equals(r.ray)&&(!hotRay.base.object||alive(hotRay.base.object)))return hotRay.base
+  const base=worldHit(r)
+  hotRay={ray:r.ray.clone(),rev:revision,time:now,base}
+  return base
+ }
+ function worldHit(r){
   const sceneHits=[],candidates=[],nearPoint=vec()
   // Buildings, railings, pavement and foliage stop a shot. Ignore effects and the sky.
   modelRoot.traverseVisible(m=>{
     if(!m.isMesh||!m.material.visible||m.material.opacity<.035||m.material.name==='botanic_proxy')return
     if(!m.isInstancedMesh){
-     if(boxFor(m).distanceToPoint(camera.position)>range||!r.ray.intersectsBox(bounds))return
+     if(boxFor(m).distanceToPoint(r.ray.origin)>range||!r.ray.intersectsBox(bounds))return
     }
-    const entry=m.isInstancedMesh||bounds.containsPoint(camera.position)?0:(r.ray.intersectBox(bounds,nearPoint)?.distanceTo(camera.position)??Infinity)
+    const entry=m.isInstancedMesh||bounds.containsPoint(r.ray.origin)?0:(r.ray.intersectBox(bounds,nearPoint)?.distanceTo(r.ray.origin)??Infinity)
     if(entry<=range)candidates.push([m,entry])
   })
   for(const [m,d] of candidates.sort((a,b)=>a[1]-b[1])){
@@ -413,7 +443,7 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
     for(let i=0;i<m.count;i++){
       m.getMatrixAt(i,matrix);proxy.matrixWorld.multiplyMatrices(m.matrixWorld,matrix)
       sphere.copy(m.geometry.boundingSphere).applyMatrix4(proxy.matrixWorld)
-      if(sphere.distanceToPoint(camera.position)>r.far||!r.ray.intersectsSphere(sphere))continue
+      if(sphere.distanceToPoint(r.ray.origin)>r.far||!r.ray.intersectsSphere(sphere))continue
       const first=sceneHits.length
       proxy.raycast(r,sceneHits)
       for(let j=first;j<sceneHits.length;j++){sceneHits[j].object=m;sceneHits[j].instanceId=i;r.far=Math.min(r.far,sceneHits[j].distance)}
@@ -421,9 +451,21 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   })
   r.far=range
   const hit=sceneHits.sort((a,b)=>a.distance-b.distance)[0]
-  let distance=hit?.distance??range,best=null
+  if(!hit)return {point:r.ray.at(46,vec()),blocked:true,miss:true}
+  const key=owner(hit.object),f=key?.startsWith('Court_'),type=assets.get(key)?.group
+  const n=hit.face?normalAt(hit):r.ray.direction.clone().negate()
+  if(!(n.lengthSq()>.5))n.copy(r.ray.direction).negate()
+  if(n.dot(r.ray.direction)>0)n.negate()
+  const info={key,point:hit.point,material:hit.object.material.name,normal:n,distance:hit.distance,object:hit.object}
+  // Geometry editing is limited to compatible walls. Every other physical
+  // surface still receives two-shot, tangent-aligned, non-destructive blocks.
+  if(!key||!f&&(!['Landmarks','Teaching','Housing','Residence','Sports'].includes(type)||skipBase.includes(key))||hit.object.isInstancedMesh||Array.isArray(hit.object.material)||Math.abs(n.y)>.07||Math.abs(n.dot(r.ray.direction))<.105)return {...info,overlay:true}
+  return {...info,normal:vec(n.x,0,n.z).normalize(),actual:n}
+ }
+ function liveHit(r,base){
+  let distance=base.distance??range,best=null
   for(const p of spots){
-    if(!p.view.visible||p.broken)continue
+    if(!p.view.visible||p.broken||r.ray.distanceSqToPoint(p.hit)>6.25)continue
     // Surface ownership also applies in the small bevel/gap between adjacent bricks.
     const s=p.plane,angle=s.n.dot(r.ray.direction)
     if(Math.abs(angle)>.00001){
@@ -435,23 +477,11 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
        }
      }
     }
-    if(!p.broken){
-     p.view.updateMatrixWorld(true)
-     const block=r.intersectObject(p.view,true)[0]
-     if(block&&block.distance<distance-.0001){best={point:block.point,spot:p};distance=block.distance}
-    }
+    p.view.updateMatrixWorld(true)
+    const block=r.intersectObject(p.view,true)[0]
+    if(block&&block.distance<distance-.0001){best={point:block.point,spot:p};distance=block.distance}
   }
-  if(best)return best
-  if(!hit)return {point:r.ray.at(46,vec()),blocked:true,miss:true}
-  const key=owner(hit.object),f=key?.startsWith('Court_'),type=assets.get(key)?.group
-  const n=hit.face?normalAt(hit):r.ray.direction.clone().negate()
-  if(!(n.lengthSq()>.5))n.copy(r.ray.direction).negate()
-  if(n.dot(r.ray.direction)>0)n.negate()
-  const info={key,point:hit.point,material:hit.object.material.name,normal:n,distance,object:hit.object}
-  // Geometry editing is limited to compatible walls. Every other physical
-  // surface still receives two-shot, tangent-aligned, non-destructive blocks.
-  if(!key||!f&&(!['Landmarks','Teaching','Housing','Residence','Sports'].includes(type)||skipBase.includes(key))||hit.object.isInstancedMesh||Array.isArray(hit.object.material)||Math.abs(n.y)>.07||Math.abs(n.dot(r.ray.direction))<.105)return {...info,overlay:true}
-  return {...info,normal:vec(n.x,0,n.z).normalize(),actual:n}
+  return best||base
  }
  function coat(hit,now){
   const n=(hit.actual||hit.normal).clone().normalize()
@@ -470,6 +500,11 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
    const x=i*unit,y=j*unit,h=unit*.499
    tiles.set(hash(i,j),{i,j,dx:i,dy:j,x,y,l:x-h,r:x+h,b:y-h,t:y+h,d:unit*(.26+.115*(radius-ring)),color:ring?(31+3*i+7*j+ring*2)%6:6})
   }
+  for(let i=spots.length-1;i>=0;i--){
+   const prev=spots[i]
+   if(prev.overlay&&prev.broken&&prev.hit.distanceToSquared(s.p)<unit*unit*.36&&prev.plane.n.dot(n)>.965)
+    spots.splice(i,1)
+  }
   const p={overlay:true,key:'@surface',tiles,plane:s,hit:s.p.clone(),id:++id,last:now,until:now+300000,broken:false,unit}
   p.view=makeBlocks(p);scene.add(p.view);spots.push(p)
   next();invalidate();return p
@@ -484,7 +519,7 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
    if(p.overlay){
     discard(p.view);p.view=new T.Group();p.view.visible=false
     invalidate()
-   }else rebuild(p.key,getRoot(p.key))
+   }else rebuild(p.key,getRoot(p.key),p)
    next()
    return p
   }

@@ -2,13 +2,15 @@ import * as T from 'three'
 import {companion} from './penguin.js'
 import {winterWalls} from './surface.js'
 import {spray} from './spray.js'
+import {trigger} from './trigger.js'
 const $=id=>document.getElementById(id)
 export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalidate,compact,software}){
  const ret=$('reticle'),bag=$('carry'),fire=$('cast'),undo=$('undo'),avatar=$('companion'),hint=$('snowNotice'),clock=$('deadline')
  let greeted=false,cam,stowed=false,clean=false,gesture=null,timer,queue=null,previous,readout='',audio=null,enabled=true
  const aim=new T.Vector2()
  function live(){return walk.active&&!clean&&!stowed}
- const penguin=companion(avatar,{on:live})
+ const ready=()=>!!(live()&&cam&&!document.hidden&&$('loading').hidden&&!document.querySelector('dialog[open]'))
+ const penguin=companion(avatar,{on:live,auto:()=>control.auto})
  function notice(text,duration=1850){
    clearTimeout(timer);hint.hidden=false;hint.textContent=text
    timer=setTimeout(()=>{hint.hidden=true},duration)
@@ -38,6 +40,8 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
    aim.set(x/innerWidth*2-1,1-y/innerHeight*2)
    ret.style.left=x+'px';ret.style.top=y+'px'
  }
+ const control=trigger({canvas,walk,fire,mode:$('rapid'),hud:$('partyHud'),aim:setAim,center,ready,invalidate,notice,
+   release:()=>{queue=null;gesture=null;center()},launch:()=>shot(aim.clone(),true)})
  function count(){
    const n=walls.spots.length
    clock.hidden=!n
@@ -52,51 +56,68 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
  }
  setInterval(count,300)
  function reset(){
-   queue=null;fx.clear();walls.reset();count();center();invalidate();tone(330,880,.28,.038)
+   cancel();fx.clear();walls.reset();count();invalidate();tone(330,880,.28,.038)
  }
  function carry(){
    stowed=!stowed
-   if(stowed)queue=null
+   cancel();$('rapid').hidden=stowed
    fire.hidden=avatar.hidden=ret.hidden=stowed
    bag.setAttribute('aria-pressed',String(stowed))
    bag.querySelector('span').textContent=stowed?'拿出':'收起'
    canvas.classList.toggle('armed',!stowed)
-   notice(stowed?(matchMedia('(pointer:coarse)').matches?'点背包拿出企鹅':'再按 Q 拿出企鹅'):'拖动瞄准，同一处连发两球')
+   notice(stowed?(matchMedia('(pointer:coarse)').matches?'点背包拿出企鹅':'再按 Q 拿出企鹅'):control.hint())
    center();invalidate()
  }
- function shot(pos=aim.clone()){
-   if(!live()||!cam||document.hidden||!$('loading').hidden)return
-   if(fx.busy){queue=pos;return}
-   const hit=walls.pick(cam,pos)
+ function shot(pos=aim.clone(),rapid=false){
+   if(!ready())return false
+   if(!rapid&&fx.busy){queue=pos;return false}
+   if(rapid&&control.burst===0){clearTimeout(timer);hint.hidden=true}
+   const hit=walls.pick(cam,pos,rapid)
    const start=performance.now()
    penguin.kick(start)
-   wake();tone(339,78,.177,.082)
+   wake()
+   if(rapid)tone(414,88,.085,.046)
+   else tone(339,78,.177,.082)
    const rect=avatar.getBoundingClientRect()
-   const from=new T.Vector3((rect.x+rect.width*.19)/innerWidth*2-1,1-(rect.y+rect.height*.756)/innerHeight*2,0)
+   const from=new T.Vector3((rect.x+rect.width*(rapid?.294:.19))/innerWidth*2-1,1-(rect.y+rect.height*(rapid?.702:.756))/innerHeight*2,0)
    fx.begin(cam,hit.point,from,()=>{
-     const spot=walls.apply(hit)
+     // A ball already in flight can strike bricks made by the one ahead.
+     // Its aim is frozen on launch, even while the player turns or strafes.
+     const contact=rapid?hit.atImpact():hit
+     const spot=walls.apply(contact)
      if(spot){
-      ret.classList.remove('hit');void ret.offsetWidth;ret.classList.add('hit')
-      const broken=spot.broken
-      if(broken){
+      if(rapid){
+       ret.classList.toggle('shatter',spot.broken)
+       ret.classList.add('contact')
+       clearTimeout(blink);blink=setTimeout(()=>ret.classList.remove('contact','shatter'),94)
+       if(spot.broken){tone(202,85,.115,.034);tone(1010,1220,.094,.019,.015)}
+       else tone(636,827,.096,.026)
+      }else{
+       ret.classList.remove('hit');void ret.offsetWidth;ret.classList.add('hit')
+       if(spot.broken){
         tone(224,79,.23,.067)
         for(let i=0;i<4;i++)tone([659,830,988,1318][i],[661,832,990,1320][i],.315,.036,.035*i)
         notice('积木蹦开啦！',1300)
-      }else{
+       }else{
         tone(523,530,.16,.049);tone(784,782,.245,.047,.06)
         notice('再打一次这里，弹开积木',2050)
+       }
       }
-     }else if(hit.spot?.broken)notice('再往前打一次')
-     else if(!hit.miss)notice('换个落点再试试')
-     else notice('瞄准校园里的任意物体')
-     count();return spot
-   })
-   invalidate()
+     }else if(!rapid)notice(hit.miss?'瞄准校园里的任意物体':'换个落点再试试')
+     count()
+     return {spot,point:contact.point}
+   },rapid)
+   undo.disabled=false
+   invalidate();return true
  }
- function cancel(){gesture=null;queue=null;center()}
- const dispatch=()=>{queue=null;fx.clear();center();invalidate()}
+ let blink
+ function cancel(){control.stop(true);gesture=null;queue=null;center()}
+ function dispatch(){cancel();fx.clear();count();invalidate()}
  addEventListener('resize',cancel);addEventListener('blur',cancel)
- document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();else{count();invalidate()}})
+ addEventListener('pagehide',dispatch)
+ document.addEventListener('freeze',dispatch)
+ document.addEventListener('resume',cancel)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)dispatch();else{count();invalidate()}})
  canvas.addEventListener('pointerdown',e=>{
   if(!live()||gesture||e.button!==0)return
   gesture={x:e.clientX,y:e.clientY,id:e.pointerId,moved:false}
@@ -119,24 +140,32 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
  })
  for(const name of ['pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{if(gesture?.id===e.pointerId)gesture=null})
  function bind(button,fn){button.onclick=e=>{e.preventDefault();fn();canvas.focus({preventScroll:true})}}
- bind(fire,()=>{center();shot()});bind(undo,reset);bind(bag,carry)
+ fire.onclick=e=>{
+   e.preventDefault()
+   // Pointer firing starts on press. A synthetic keyboard/AT click has detail 0.
+   if(!control.auto||e.detail===0){center();shot(aim.clone(),control.auto)}
+   canvas.focus({preventScroll:true})
+ }
+ bind(undo,reset);bind(bag,carry)
  dome.snowKey=e=>{
    if(!walk.active||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,select,textarea,dialog,[contenteditable]'))return false
-   const actions={KeyF:shot,KeyQ:carry,KeyR:reset}
+   if(e.code==='Escape'||e.code==='KeyH'||e.code==='Home'||/^(Digit|Numpad)[0-9]$/.test(e.code))cancel()
+   const actions={KeyF:control.auto?control.press:shot,KeyG:control.toggle,KeyQ:carry,KeyR:reset}
    if(!actions[e.code])return false
    e.preventDefault();e.stopImmediatePropagation()
    if(!e.repeat)actions[e.code]()
    return true
  }
- $('walkStop').addEventListener('change',dispatch)
+ $('walkStop').addEventListener('change',()=>{dispatch();canvas.focus({preventScroll:true})})
  canvas.classList.add('armed')
  const picker=$('walkStop')
  for(const i of [27,28,29])picker.prepend(picker.querySelector('option[value="'+i+'"]'))
  picker.value=''
  center()
- const game={walls,fx,get stowed(){return stowed},get aim(){return aim.toArray()},get sound(){return enabled}}
+ const game={walls,fx,control,get stowed(){return stowed},get aim(){return aim.toArray()},get sound(){return enabled}}
  window.onSnowReady?.(game)
  return {update(camera,now,hidden){
+   if(hidden&&!clean)cancel()
    cam=camera;clean=hidden
    if(previous){
      const dist=previous.distanceTo(camera.position)
@@ -144,11 +173,12 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
      else if(dist>.002)penguin.walk()
    }else previous=camera.position.clone()
    if(!greeted&&$('loading').hidden){
-    greeted=true;notice(matchMedia('(pointer:coarse)').matches?'全校都能打！瞄准同一处打两次':'全校都能打！点场景或按 F 连发两球',5500)
+    greeted=true;notice(control.hint(),4250)
    }
    previous.copy(camera.position)
    if(walk.terrain&&!walk.terrain.ice)walk.terrain.ice=walls.step
    walls.sync()
+   control.tick(performance.now())
    if(fx.update(camera,performance.now()))invalidate()
    if(queue&&!fx.busy){const q=queue;queue=null;shot(q)}
  },paint(){}}

@@ -2,7 +2,7 @@
 
 **曲阜师范大学日照校区 · 芝麻冰的个人三维复原**　[初版预览 vol0.00001](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/vol0.00001-license.1)
 
-**[雪球派对](https://clpyjf813428-hash.github.io/quyuan-december/snow/) · [西操与下载](https://clpyjf813428-hash.github.io/quyuan-december/play/) · [12 月校订版](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261221.1)**
+**[雪球机枪模式](https://clpyjf813428-hash.github.io/quyuan-december/snow/auto.html) · [雪球派对](https://clpyjf813428-hash.github.io/quyuan-december/snow/) · [西操与下载](https://clpyjf813428-hash.github.io/quyuan-december/play/) · [12 月校订版](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261221.1)**
 
 12 月 21 日校订包括西操的平接铺装与板房下坡、C 楼十一字门楣、MC Java 1.20.1 地图 63.4 和六章合作战役《闭馆铃》1.1.0。新工具提供[实机拍摄与竖屏剪辑](workflow/studio/镜头剧本.md)、[雪球交互](workflow/snow)、[警报逻辑](workflow/bell)和[模型无关的交接接口](workflow/handoff/HANDOFF.md)。实拍原片、游戏本体、角色替换插件和商业歌曲须另行取得。
 
