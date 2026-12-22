@@ -53,3 +53,8 @@
 ### 西操校订与《闭馆铃》
 
 战役、方块世界和雪球场景内的原创造型与自制材质沿用本页的 CC BY-SA 4.0。录制工具中的示例钟声、警报和汽笛为项目自制，供随工具使用，音频本身未按 MIT 单独授权。原游戏、游戏实录、角色皮肤、商业曲源、私人实拍和未列入开放范围的媒体均不在本次 MIT 授权内。
+
+### 方块校园 63.5 写实光影版与《闭馆铃》1.2.2
+
+- **方块校园 63.5**：63.5 存档内的原创建筑光照重布与自制 labPBR 1.3 材质设计沿用 CC BY-SA 4.0，光影调参配置（`workflow/mc635/photon_v1.4.zip.txt`）与配套脚本按 MIT 许可提供。PCL2 整合包内按原样随附的第三方模组与光影（Fabric API / Indium 按 Apache-2.0；Continuity / Iris Shaders 按 LGPL-3.0-only；Sodium 按 PolyForm Shield 1.0.0；Photon Shaders v1.4 按 Photon Shaders License Agreement 允许非商业/免费整合包再分发）均保留各自上游完整许可文件与来源链接，不改变其原始许可条款；Minecraft 游戏本体须另行正版取得。
+- **《闭馆铃》v1.2.2**：正式五章战役包发布于 Steam 创意工坊，`workflow/bell/cb63_crest_kb.nut` 物理击退脚本按 MIT 许可开源。自定义武器中的校徽造型与贴图元素适用本页“单独处理的内容”，不随代码或 CC BY-SA 4.0 一并授权，仅作校园还原与玩家模组使用。

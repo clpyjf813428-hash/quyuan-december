@@ -69,3 +69,15 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+# Minecraft 63.5 Shader & Modpack Third-Party Components
+
+The optional PCL2 modpack (quyuan-pcl2-modpack-63.5.zip) bundles unmodified copies of
+the following third-party mods and shaderpack under their respective upstream licenses:
+
+- Fabric API 0.92.13+1.20.1 — Apache-2.0 — https://github.com/FabricMC/fabric
+- Indium 1.0.36+mc1.20.1 — Apache-2.0 — https://github.com/comp500/Indium
+- Continuity 3.0.0+1.20.1 — LGPL-3.0-only — https://github.com/PepperCode1/Continuity
+- Iris Shaders 1.7.6+mc1.20.1 — LGPL-3.0-only — https://github.com/IrisShaders/Iris
+- Sodium 0.5.13+mc1.20.1 — PolyForm Shield 1.0.0 (https://polyformproject.org/licenses/shield/1.0.0) — https://github.com/CaffeineMC/sodium-fabric
+- Photon Shaders v1.4 — © 2021-2025 Benjamin Stott ("SixthSurge"), Photon Shaders License Agreement (verbatim LICENSE retained inside photon_v1.4.zip; includes ACES components © 2015 A.M.P.A.S.)

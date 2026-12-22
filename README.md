@@ -2,9 +2,11 @@
 
 **曲阜师范大学日照校区 · 芝麻冰的个人三维复原**　[初版预览 vol0.00001](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/vol0.00001-license.1)
 
-**[雪球机枪模式](https://clpyjf813428-hash.github.io/quyuan-december/snow/auto.html) · [雪球派对](https://clpyjf813428-hash.github.io/quyuan-december/snow/) · [西操与下载](https://clpyjf813428-hash.github.io/quyuan-december/play/) · [12 月校订版](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261221.1)**
+**[MC 63.5 写实光影整合包](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261222.1) · [闭馆铃 v1.2.2（Steam 工坊）](https://steamcommunity.com/sharedfiles/filedetails/?id=3860857579) · [雪球派对](https://clpyjf813428-hash.github.io/quyuan-december/snow/) · [西操与下载](https://clpyjf813428-hash.github.io/quyuan-december/play/)**
 
-12 月 21 日校订包括西操的平接铺装与板房下坡、C 楼十一字门楣、MC Java 1.20.1 地图 63.4 和六章合作战役《闭馆铃》1.1.0。新工具提供[实机拍摄与竖屏剪辑](workflow/studio/镜头剧本.md)、[雪球交互](workflow/snow)、[警报逻辑](workflow/bell)和[模型无关的交接接口](workflow/handoff/HANDOFF.md)。实拍原片、游戏本体、角色替换插件和商业歌曲须另行取得。
+12 月 22 日更新发布 **MC Java 1.20.1 方块校园 63.5 Blender 写实光影版**（完整保留 63.4 原件；新增自制 labPBR 1.3 写实材质、Continuity 无缝幕墙玻璃、图书馆 1F–5F 连续顶棚光照修复，以及拖入即用的 PCL2 整合包，配置说明见 [workflow/mc635](workflow/mc635/README.md)），同步将《求生之路 2》合作战役《曲园 · 闭馆铃》升级至 **v1.2.2 五章版**（新增「曲师大校徽 · 击退 100」近战武器，[VScript 源码](workflow/bell/cb63_crest_kb.nut) 开源，支持 [Steam 创意工坊五合一单包](https://steamcommunity.com/sharedfiles/filedetails/?id=3860857579) 与 [五分包入口](https://steamcommunity.com/sharedfiles/filedetails/?id=3860439516) 一键订阅）。
+
+12 月 21 日校订（[`campus-20261221.1`](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261221.1)）包括西操的平接铺装与板房下坡、C 楼十一字门楣、MC Java 1.20.1 地图 63.4 和《闭馆铃》1.1.0 离线分卷。工具目录提供[实机拍摄与竖屏剪辑](workflow/studio/镜头剧本.md)、[雪球交互](workflow/snow)、[警报与武器逻辑](workflow/bell)、[MC 63.5 光影预设](workflow/mc635)和[模型无关的交接接口](workflow/handoff/HANDOFF.md)。实拍原片、游戏本体、角色替换插件和商业歌曲须另行取得。
 
 以下为初版重建工程说明。文件名中的 3.1 是模型内部编号。附许可版沿用初版模型，下载时请用同一发布页的校验表。
 
