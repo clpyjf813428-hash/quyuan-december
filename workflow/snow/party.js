@@ -43,6 +43,7 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
    ret.style.left=x+'px';ret.style.top=y+'px'
  }
  const control=trigger({canvas,walk,fire,mode:$('rapid'),hud:$('partyHud'),aim:setAim,center,ready,invalidate,notice,
+   lookSway:v=>penguin.look(v),
    release:()=>{queue=null;gesture=null;center()},launch:()=>shot(aim.clone(),true)})
  function count(){
    const n=walls.spots.length
@@ -123,14 +124,40 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
  document.addEventListener('freeze',dispatch)
  document.addEventListener('resume',cancel)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)dispatch();else{count();invalidate()}})
+ const lockBtn=$('lockView')
+ function syncLock(){
+  const locked=document.pointerLockElement===canvas
+  $('partyHud').classList.toggle('locked',locked)
+  if(lockBtn){
+   lockBtn.setAttribute('aria-pressed',String(locked))
+   lockBtn.querySelector('span').textContent=locked?'已锁视角':'锁视角'
+   lockBtn.title=locked?'按 Esc 或 V 释放鼠标':'锁定鼠标，移动即可 360° 自由转视角（V / 鼠标中键）'
+  }
+  gesture=null;walk.snowClearEdge?.();center()
+  if(locked)notice(control.hint(),2400)
+  invalidate()
+ }
+ document.addEventListener('pointerlockchange',syncLock)
+ if(lockBtn)lockBtn.onclick=e=>{e.preventDefault();walk.snowLockToggle?.();canvas.focus({preventScroll:true})}
  canvas.addEventListener('pointerdown',e=>{
-  if(!live()||gesture||e.button!==0)return
+  if(!live())return
+  if(e.button===1){e.preventDefault();walk.snowLockToggle?.();return}
+  if(document.pointerLockElement===canvas){
+   if(e.button===0&&!control.auto){center();shot(aim.clone(),false)}
+   return
+  }
+  if(gesture||e.button!==0)return
   gesture={x:e.clientX,y:e.clientY,id:e.pointerId,moved:false}
   if(e.pointerType==='mouse')setAim(e.clientX,e.clientY)
  })
  canvas.addEventListener('pointermove',e=>{
    if(!live())return
-   if(e.buttons||gesture||document.pointerLockElement===canvas){
+   if(document.pointerLockElement===canvas){
+    if(Math.abs(e.movementX)<=350)penguin.look(e.movementX)
+    center()
+    return
+   }
+   if(e.buttons||gesture){
     if(gesture&&gesture.id===e.pointerId&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>3)gesture.moved=true
     penguin.look(e.movementX);center()
    }else if(e.pointerType==='mouse')setAim(e.clientX,e.clientY)
@@ -155,7 +182,7 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
  dome.snowKey=e=>{
    if(!walk.active||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,select,textarea,dialog,[contenteditable]'))return false
    if(e.code==='Escape'||e.code==='KeyH'||e.code==='Home'||/^(Digit|Numpad)[0-9]$/.test(e.code))cancel()
-   const actions={KeyF:control.auto?control.press:shot,KeyG:control.toggle,KeyQ:carry,KeyR:reset}
+   const actions={KeyF:control.auto?control.press:shot,KeyG:control.toggle,KeyQ:carry,KeyR:reset,KeyV:()=>walk.snowLockToggle?.()}
    if(!actions[e.code])return false
    e.preventDefault();e.stopImmediatePropagation()
    if(!e.repeat)actions[e.code]()

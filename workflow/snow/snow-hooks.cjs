@@ -28,6 +28,94 @@ exports.walking=function(walk,modules){
    '};let y=spawn(px,pz),xx=px,zz=pz;'
  ].join(''))
  walk=patch(walk,'y=step(xx,zz,base);','y=spawn(xx,zz);')
+ // Smooth 360-degree camera turning: responsive drag scale, continuous edge-panning
+ // when a mouse drag reaches the viewport border, wider pitch range, and safe Pointer Lock.
+ walk=patch(walk,'let next=0,lookUntil=0;',[
+  'let next=0,lookUntil=0,edgeX=0,edgeY=0;',
+  '  const dragScale=touch=>touch?1.75:Math.max(1.45,Math.min(2.15,(Math.PI*2.15)/(Math.max(480,innerWidth)*.0031)));',
+  '  function setEdge(cx,cy){',
+  '    if(lock||!Number.isFinite(cx)||!Number.isFinite(cy)){edgeX=edgeY=0;return;}',
+  '    const mx=Math.min(56,Math.max(28,innerWidth*.045)),my=Math.min(44,Math.max(24,innerHeight*.05));',
+  '    edgeX=cx<=mx?-clamp((mx-cx)/mx,.35,1.5):cx>=innerWidth-mx?clamp((cx-(innerWidth-mx))/mx,.35,1.5):0;',
+  '    edgeY=cy<=my?-clamp((my-cy)/my,.25,1.2):cy>=innerHeight-my?clamp((cy-(innerHeight-my))/my,.25,1.2):0;',
+  '    if(edgeX||edgeY)invalidate();',
+  '  }',
+  '  function clearEdge(){edgeX=edgeY=0;}'
+ ].join('\n'))
+ walk=patch(walk,"$('walkKnob').style.transform='';canvas.classList.remove('looking');","$('walkKnob').style.transform='';canvas.classList.remove('looking');clearEdge();")
+ walk=patch(walk,'yaw+=turn*dt*1.8;',[
+  'yaw+=turn*dt*1.8;',
+  '    if(!lock&&(edgeX||edgeY)){',
+  '      skyDome?.takeOver?.();',
+  '      lookUntil=now+2000;',
+  '      yaw+=edgeX*dt*2.45;',
+  '      pitch=clamp(pitch-edgeY*dt*1.55,-1.48,1.48);',
+  '    }'
+ ].join('\n'))
+ walk=patch(walk,'if(descent.busy||moving||turn||f||side||','if(descent.busy||moving||turn||edgeX||edgeY||f||side||')
+ walk=patch(walk,[
+  '  function look(mx,my){',
+  '    skyDome?.takeOver?.();',
+  '    lookUntil=performance.now()+2000;',
+  '    yaw+=mx*.0031;',
+  '    pitch=clamp(pitch-my*.0031,-1.39,1.39);',
+  '    invalidate();',
+  '  }',
+  '  canvas.addEventListener(\'pointerdown\',e=>{',
+  '    if(!active||drag||lock)return;',
+  '    skyDome?.takeOver?.();',
+  '    if(e.button!==0&&e.button!==2)return;',
+  '    e.preventDefault();canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);',
+  '    drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.classList.add(\'looking\');',
+  '  });',
+  '  canvas.addEventListener(\'pointermove\',e=>{',
+  '    if(!active||lock||!drag||drag.id!==e.pointerId)return;',
+  '    look(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;',
+  '  });',
+  '  const endLook=e=>{if(drag?.id===e.pointerId){drag=null;canvas.classList.remove(\'looking\');}};'
+ ].join('\n'),[
+  '  function look(mx,my,scale=1){',
+  '    if(!Number.isFinite(mx)||!Number.isFinite(my))return;',
+  '    skyDome?.takeOver?.();',
+  '    lookUntil=performance.now()+2000;',
+  '    const k=.0031*scale;',
+  '    yaw+=mx*k;',
+  '    pitch=clamp(pitch-my*k,-1.48,1.48);',
+  '    invalidate();',
+  '  }',
+  '  canvas.addEventListener(\'pointerdown\',e=>{',
+  '    if(!active||drag||lock)return;',
+  '    skyDome?.takeOver?.();',
+  '    if(e.button!==0&&e.button!==2)return;',
+  '    e.preventDefault();canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);',
+  '    drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false,touch:e.pointerType===\'touch\'};canvas.classList.add(\'looking\');',
+  '  });',
+  '  canvas.addEventListener(\'pointermove\',e=>{',
+  '    if(!active||lock||!drag||drag.id!==e.pointerId)return;',
+  '    if(!drag.touch&&!(e.buttons&3)){endLook(e);return;}',
+  '    if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>3)drag.moved=true;',
+  '    look(e.clientX-drag.x,e.clientY-drag.y,dragScale(drag.touch));',
+  '    if(!drag.touch&&drag.moved)setEdge(e.clientX,e.clientY);',
+  '    drag.x=e.clientX;drag.y=e.clientY;',
+  '  });',
+  '  const endLook=e=>{if(drag?.id===e.pointerId){drag=null;clearEdge();canvas.classList.remove(\'looking\');}};'
+ ].join('\n'))
+ walk=patch(walk,[
+  '  document.addEventListener(\'pointerlockchange\',()=>{',
+  '    lock=document.pointerLockElement===canvas;',
+  '    drag=null;canvas.classList.remove(\'looking\');',
+  '    $(\'walkInfo\').textContent=lock?\'Esc 释放鼠标\':\'拖动瞄准\';',
+  '  });',
+  '  document.addEventListener(\'mousemove\',e=>{if(lock&&active)look(e.movementX,e.movementY);});'
+ ].join('\n'),[
+  '  document.addEventListener(\'pointerlockchange\',()=>{',
+  '    lock=document.pointerLockElement===canvas;',
+  '    drag=null;clearEdge();canvas.classList.remove(\'looking\');',
+  '    $(\'walkInfo\').textContent=lock?\'Esc 释放鼠标 · 360° 自由转向\':\'拖动转向 · 按 V 锁鼠标 360°\';',
+  '  });',
+  '  document.addEventListener(\'mousemove\',e=>{if(!lock||!active)return;if(Math.abs(e.movementX)>350||Math.abs(e.movementY)>350)return;look(e.movementX,e.movementY,.88);});'
+ ].join('\n'))
+ walk=patch(walk,'pitch=clamp(tilt,-1.39,1.39);','pitch=clamp(tilt,-1.48,1.48);')
  let garden=modules['garden.js']
  garden=patch(garden,'const key=String(window.quyuanMid)',"const key=String(group.userData.fellVersion||0)+'_'+String(window.quyuanMid)")
  garden=patch(garden,'for(const row of rows){',"for(const row of rows){if(group.userData.felled?.has(row.x+'_'+row.z))continue;")

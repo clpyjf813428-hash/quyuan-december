@@ -837,12 +837,12 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 @media(pointer:coarse),(max-width:820px),(max-height:560px){#walkUI #snowBar:has(#cast[hidden]){bottom:calc(var(--safeBottom) + 6px)}}
 
 /* Mode switch. Keep the trigger in a fixed place as the shot count changes. */
-#partyHud:not(.automatic) .how-auto,#partyHud.automatic .how{display:none}
-#snowBar #rapid{transition:background .15s,color .15s}
-#snowBar #rapid[aria-pressed=true]{background:#8df1de;color:#0b3845;box-shadow:inset 0 0 0 1px #f8fffd8c}
-#snowBar #rapid[aria-pressed=true] kbd{background:#fff6;border-color:#147b8266}
+#partyHud:not(.automatic) .how-auto,#partyHud.automatic .how,#partyHud:not(.locked) .how-lock,#partyHud.locked .how,#partyHud.locked .how-auto{display:none}
+#snowBar #rapid,#snowBar #lockView{transition:background .15s,color .15s}
+#snowBar #rapid[aria-pressed=true],#snowBar #lockView[aria-pressed=true]{background:#8df1de;color:#0b3845;box-shadow:inset 0 0 0 1px #f8fffd8c}
+#snowBar #rapid[aria-pressed=true] kbd,#snowBar #lockView[aria-pressed=true] kbd{background:#fff6;border-color:#147b8266}
 #snowBar #cast{min-width:128px;font-variant-numeric:tabular-nums;user-select:none;-webkit-touch-callout:none}
-#snowBar #cast svg,#snowBar #rapid svg{pointer-events:none}
+#snowBar #cast svg,#snowBar #rapid svg,#snowBar #lockView svg{pointer-events:none}
 #snowBar #cast span{min-width:42px;text-align:center;white-space:nowrap}
 #partyHud.spraying #cast{background:#ffd073;box-shadow:0 0 0 3px #ffde8870}
 #partyHud.automatic #reticle i{border-color:#9affed;transition:transform .065s ease-out}
@@ -851,6 +851,7 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 #reticle.contact i{transform:scale(1.3)}
 #partyHud.automatic #reticle.shatter i{border-color:#ffcc62}
 @media(pointer:coarse),(max-width:820px),(max-height:560px){
+ #snowBar #lockView{display:none}
  #snowBar #rapid{grid-column:span 2;justify-self:center;gap:5px;border-radius:22px;font-size:13px;width:87px;height:42px}
  #walkUI #snowBar #rapid span{display:inline}
  #snowBar #cast{min-width:0}
@@ -1071,6 +1072,7 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 <g id="volley"><path d="M3 5h7M1 12h7M3 19h7"/><circle cx="15" cy="5" r="2.1"/><circle cx="19.5" cy="12" r="2.1"/><circle cx="15" cy="19" r="2.1"/></g>
 <g id="refresh"><path d="M3 4v6h6M3.6 10A8.6 8.6 0 1 1 5 17.4"/></g>
 <g id="caseIcon"><path d="M8 8V6a4 4 0 0 1 8 0v2M6 7h12a3 3 0 0 1 3 3v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a3 3 0 0 1 3-3ZM3 12q9 5 18 0M12 13v3"/></g>
+<g id="aimLock"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/></g>
 </defs></svg>
 <div id="partyHud">
  <div id="undertow" hidden>
@@ -1088,7 +1090,8 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
  <div id="snowNotice" role="status" aria-live="polite" hidden></div>
  <canvas id="companion" aria-hidden="true"></canvas>
  <div id="snowBar">
-   <span class="hint"><kbd>WASD</kbd> 移动 <em></em><span class="how">拖动瞄准</span><span class="how-auto">右键转向</span></span>
+   <span class="hint"><kbd>WASD</kbd> 移动 <em></em><span class="how">拖动转向</span><span class="how-auto">按住左键边扫边转</span><span class="how-lock">360° 自由视角 · Esc 解锁</span></span>
+   <button id="lockView" type="button" aria-pressed="false" aria-label="锁定鼠标自由转视角" aria-keyshortcuts="V" title="锁定鼠标，移动即可 360° 自由转视角（V / 鼠标中键）"><svg aria-hidden="true"><use href="#aimLock"/></svg><span>锁视角</span><kbd>V</kbd></button>
    <button id="rapid" type="button" aria-pressed="false" aria-label="机枪模式" aria-keyshortcuts="G"><svg aria-hidden="true"><use href="#volley"/></svg><span>机枪</span><kbd>G</kbd></button>
    <button id="cast" title="鼠标点击命中处，或按 F 发射" aria-label="发射雪球"><svg><use href="#flake"/></svg><span>发射</span><kbd>F</kbd></button>
    <button id="carry" title="收起或拿出企鹅发射器" aria-pressed="false"><svg><use href="#caseIcon"/></svg><span>收起</span><kbd>Q</kbd></button>
@@ -1254,7 +1257,7 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 
     }
 
-    import('./snow-game-768e755258f1.js').catch(e => {
+    import('./snow-game-6afc7665b9be.js').catch(e => {
 
       console.error(e);
 
