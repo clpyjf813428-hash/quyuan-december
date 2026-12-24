@@ -81,3 +81,5 @@ the following third-party mods and shaderpack under their respective upstream li
 - Iris Shaders 1.7.6+mc1.20.1 — LGPL-3.0-only — https://github.com/IrisShaders/Iris
 - Sodium 0.5.13+mc1.20.1 — PolyForm Shield 1.0.0 (https://polyformproject.org/licenses/shield/1.0.0) — https://github.com/CaffeineMC/sodium-fabric
 - Photon Shaders v1.4 — © 2021-2025 Benjamin Stott ("SixthSurge"), Photon Shaders License Agreement (verbatim LICENSE retained inside photon_v1.4.zip; includes ACES components © 2015 A.M.P.A.S.)
+- Xaero's Minimap 26.6.0 (bundles xaerolib 1.7.3) — by xaero96 — All Rights Reserved (included unmodified in this free, non-monetized modpack per author's modpack policy) — https://modrinth.com/mod/xaeros-minimap · https://www.curseforge.com/minecraft/mc-mods/xaeros-minimap
+- Xaero's World Map 1.47.0 (bundles xaerolib 1.7.3) — by xaero96 — All Rights Reserved (included unmodified in this free, non-monetized modpack per author's modpack policy) — https://modrinth.com/mod/xaeros-world-map · https://www.curseforge.com/minecraft/mc-mods/xaeros-world-map

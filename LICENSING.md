@@ -56,5 +56,5 @@
 
 ### 方块校园 63.5 写实光影版与《闭馆铃》1.2.2
 
-- **方块校园 63.5**：63.5 存档内的原创建筑光照重布与自制 labPBR 1.3 材质设计沿用 CC BY-SA 4.0，光影调参配置（`workflow/mc635/photon_v1.4.zip.txt`）与配套脚本按 MIT 许可提供。PCL2 整合包内按原样随附的第三方模组与光影（Fabric API / Indium 按 Apache-2.0；Continuity / Iris Shaders 按 LGPL-3.0-only；Sodium 按 PolyForm Shield 1.0.0；Photon Shaders v1.4 按 Photon Shaders License Agreement 允许非商业/免费整合包再分发）均保留各自上游完整许可文件与来源链接，不改变其原始许可条款；Minecraft 游戏本体须另行正版取得。
+- **方块校园 63.5**：63.5 存档内的原创建筑光照重布、校园地标路径点配置与自制 labPBR 1.3 材质设计沿用 CC BY-SA 4.0，光影调参配置（`workflow/mc635/photon_v1.4.zip.txt`）与配套脚本按 MIT 许可提供。PCL2 整合包内按原样随附的第三方模组与光影（Fabric API / Indium 按 Apache-2.0；Continuity / Iris Shaders 按 LGPL-3.0-only；Sodium 按 PolyForm Shield 1.0.0；Photon Shaders v1.4 按 Photon Shaders License Agreement 允许非商业/免费整合包再分发；Xaero's Minimap 26.6.0 与 Xaero's World Map 1.47.0 为 xaero96 保留所有权利作品，依作者主页声明允许在免费、非盈利整合包内附带并保留官方页面署名链接：[Modrinth 小地图](https://modrinth.com/mod/xaeros-minimap) / [Modrinth 大地图](https://modrinth.com/mod/xaeros-world-map)）均保留各自上游许可说明与来源链接，不改变其原始许可条款；Minecraft 游戏本体须另行正版取得。
 - **《闭馆铃》v1.2.2**：正式五章战役包发布于 Steam 创意工坊，`workflow/bell/cb63_crest_kb.nut` 物理击退脚本按 MIT 许可开源。自定义武器中的校徽造型与贴图元素适用本页“单独处理的内容”，不随代码或 CC BY-SA 4.0 一并授权，仅作校园还原与玩家模组使用。
