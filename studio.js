@@ -1,6 +1,6 @@
 'use strict'
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s))
-const cards=window.places, audio=$('#music'), light=$('#lightbox')
+const cards=window.places, light=$('#lightbox')
 const mobile=matchMedia('(pointer:coarse), (max-width:760px)')
 const pad=n=>String(n).padStart(2,'0'), imgURL=(s,size='')=>'assets/'+s+size+'.webp'
 const svg=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
@@ -60,12 +60,6 @@ window.addEventListener('hashchange',syncPanel)
 window.addEventListener('popstate',syncPanel)
 window.addEventListener('pageshow',e=>{if(e.persisted)$('#trip').close()})
 
-const sound=$('#soundBtn')
-audio.volume=.46
-function soundChange(){let playing=!audio.paused;let q=(playing?'暂停':'播放')+'配乐《檐下初灯》';sound.setAttribute('aria-pressed',playing);sound.setAttribute('aria-label',q);sound.title=q}
-sound.onclick=async()=>{if(audio.paused){try{await audio.play();toast('正在播放 · 檐下初灯')}catch{toast('配乐加载失败，请检查网络')}}else audio.pause()}
-audio.onplay=audio.onpause=soundChange
-window.addEventListener('pagehide',()=>audio.pause())
 $('#copyBtn').onclick=async()=>{const url=location.href.split('#')[0]
  try{await navigator.clipboard.writeText(url);toast('链接已复制')}catch{
   const ta=document.createElement('textarea');ta.value=url;ta.style='position:fixed;top:0;opacity:0';document.body.append(ta);ta.select();ta.setSelectionRange(0,url.length)

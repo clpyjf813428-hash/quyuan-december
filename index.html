@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f8f6ef">
-<meta name="description" content="芝麻冰的曲阜师范大学日照校区。校园漫游、雪球派对、第三人称漫步、开大运、方块校园和日月广场对决。">
+<meta name="description" content="芝麻冰的曲阜师范大学日照校区。曲园交锋 · 像素格斗、校园漫游、雪球派对、第三人称漫步、开大运、方块校园和日月广场 3D 对决。">
 <title>曲园十二月 · 芝麻冰</title>
 <link rel="icon" href="mark.svg">
 <link rel="preload" href="assets/quyuan.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="studio.css?v=1224p1">
+<link rel="stylesheet" href="studio.css?v=1224arc1">
 <script src="places.js" defer></script>
-<script src="studio.js?v=1224p1" defer></script>
+<script src="studio.js?v=1224arc1" defer></script>
 </head>
 <body id="home">
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -18,7 +18,6 @@
  <symbol id="cube" viewBox="0 0 24 24"><path d="M12 2 3 6.8v10.4l9 4.8 9-4.8V6.8ZM3 6.8l9 5 9-5M12 11.8V22"/><path d="m7.5 4.4 9 4.9"/></symbol>
  <symbol id="loc" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
  <symbol id="map" viewBox="0 0 24 24"><path d="m2 5 7-2 6 3 7-2v15l-7 2-6-3-7 2ZM9 3v15m6-12v15"/></symbol>
- <symbol id="sound" viewBox="0 0 24 24"><path d="M2.5 10v4m5-8v12m4.5-15v18m4.5-14v10m5-7v4"/></symbol>
  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
  <symbol id="chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
  <symbol id="stack" viewBox="0 0 24 24"><rect x="6" y="3" width="15" height="14" rx="2.5"/><path d="M17 21H5a2 2 0 0 1-2-2V8m3 6 5-5 4 4 2-2 4 4"/><circle cx="16" cy="7.5" r="1"/></symbol>
@@ -52,8 +51,16 @@
  </header>
  <main id="modes">
   <div class="modes">
+   <a id="arcadePlay" class="mode arcade" href="arcade/" aria-label="曲园交锋 · 像素格斗，进入日月广场">
+    <img class="match" src="assets/plaza-pixel.png" width="640" height="360" fetchpriority="high" alt="两名像素角色在日月广场的我爱曲园地标前对战">
+    <div class="banner">
+     <h2>曲园<b>交锋</b></h2>
+     <span class="genre">像素格斗</span>
+     <span class="play">立即开战<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1h2v1h2v1h2v1h2v2h2v2H9v2H7v1H5v1H3v1H1z"/></svg></span>
+    </div>
+   </a>
    <a id="fineExplore" class="mode roam" href="campus/?v=7727ab04059a&amp;fine=1&amp;quality=high&amp;spot=4&amp;time=1">
-    <img class="view" fetchpriority="high" width="1900" height="1042" src="assets/central-c_plaza.webp" srcset="assets/central-c_plaza-sm.webp 850w, assets/central-c_plaza.webp 1900w" sizes="(max-width:680px) 115vw, 78vw" alt="">
+    <img class="view" fetchpriority="high" width="1900" height="1042" src="assets/central-c_plaza.webp" srcset="assets/central-c_plaza-sm.webp 850w, assets/central-c_plaza.webp 1900w" sizes="(max-width:680px) 50vw, 38vw" alt="">
     <div class="label"><h2>校园漫游</h2><span>出发<svg aria-hidden="true"><use href="#arrow"/></svg></span></div>
    </a>
    <a class="mode party" href="snow/auto.html">
@@ -70,7 +77,7 @@
    <a id="single" href="snow/"><svg aria-hidden="true"><use href="#flake"/></svg><span>雪球单发</span></a>
    <a id="blockPlay" href="campus/?blocks=1"><svg aria-hidden="true"><use href="#cube"/></svg><span>方块校园</span></a>
    <a id="story" href="campus/?story=1"><svg aria-hidden="true"><use href="#bell"/></svg><span>最后一次下课</span></a>
-   <a id="duelPlay" href="duel/"><svg aria-hidden="true"><use href="#fight"/></svg><span>日月广场对决<small>单人</small></span></a>
+   <a id="duelPlay" href="duel/"><svg aria-hidden="true"><use href="#fight"/></svg><span>日月广场对决<small>3D · 单人</small></span></a>
   </nav>
  </main>
  <footer>
@@ -79,7 +86,6 @@
    <a href="#home" aria-label="芝麻冰 · 回到顶部"><b>芝麻冰</b></a><span>曲阜师范大学 · 日照校区</span>
   </div>
   <nav aria-label="作品">
-   <button id="soundBtn" type="button" aria-label="播放配乐《檐下初灯》" aria-pressed="false"><svg aria-hidden="true"><use href="#sound"/></svg>配乐</button>
    <a href="#notes">创作手记</a>
    <a href="#credits">制作与来源</a>
    <button id="copyBtn" type="button"><svg aria-hidden="true"><use href="#copy"/></svg>复制链接</button>
@@ -87,7 +93,6 @@
  </footer>
 </div>
 <div id="toast" role="status"></div>
-<audio id="music" preload="none" loop src="assets/winter.mp3"></audio>
 <dialog id="guide" aria-labelledby="guideTitle">
  <button class="close" type="button" aria-label="关闭"><svg aria-hidden="true"><use href="#close"/></svg></button><h2 id="guideTitle">校园导览</h2>
  <div class="links">
@@ -121,6 +126,8 @@
 </dialog>
 <dialog id="help" aria-labelledby="helpTitle">
  <button class="close" type="button" aria-label="关闭"><svg aria-hidden="true"><use href="#close"/></svg></button><h2 id="helpTitle">玩法说明</h2>
+ <h3><a href="arcade/">曲园交锋 · 像素格斗</a></h3>
+ <p>在日月广场点「开始对战」，左右箭头可切换四个场地。按 A、D 移动，W 跳跃，J 普攻，Q、E 放技能。手机可一手移动、一手出招。暂停后可重开或返回官网。</p>
  <h3>校园漫游</h3>
  <p>用 W、A、S、D 行走，拖动画面环顾四周。手机上用左侧摇杆移动，在右侧滑动转向。点「换地点」可以跳到另一处。</p>
  <p>想换皮肤，选「第三人称」。想开车，选「开大运」。</p>
