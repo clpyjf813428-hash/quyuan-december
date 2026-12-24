@@ -3,22 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#292522">
-<meta name="description" content="芝麻冰的三维校园作品。走进曲阜师范大学日照校区，沿着冬日的光逛教学楼、图书馆和广场，也可以从西门走进方块校园。">
-<title>曲园十二月 · 芝麻冰的三维校园</title>
+<meta name="theme-color" content="#f8f6ef">
+<meta name="description" content="芝麻冰的曲阜师范大学日照校区。校园漫游、雪球派对、第三人称漫步、开大运、方块校园和日月广场对决。">
+<title>曲园十二月 · 芝麻冰</title>
 <link rel="icon" href="mark.svg">
 <link rel="preload" href="assets/quyuan.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="studio.css?v=385">
-<script src="places.js" defer></script><script src="studio.js?v=385" defer></script>
-<style>
-.survival-note{display:flex;align-items:center;gap:10px;width:fit-content;margin:20px 0 0;padding:6px 22px 6px 10px;color:#fffaf2;font-size:14px;line-height:1.55;letter-spacing:.05em;text-shadow:0 1px 4px #180e06b0;background:linear-gradient(90deg,#131b24bd,#131b2499 83%,transparent);border-left:2px solid #ffd498}
-.survival-note svg{width:16px;height:16px;flex:none;color:#ffda9d}
-.survival-note span{padding-left:10px;border-left:1px solid #ffefd675;color:#ffe0aa;font:600 11px/1.1 Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase}
-@media(max-width:700px){.survival-note{margin-top:14px;font-size:13px;gap:7px;padding:5px 15px 5px 8px}.survival-note span{font-size:10px;padding-left:7px;letter-spacing:.09em}}
-@media(max-height:560px){.survival-note{margin-top:10px}}
-</style>
+<link rel="stylesheet" href="studio.css?v=1224p1">
+<script src="places.js" defer></script>
+<script src="studio.js?v=1224p1" defer></script>
 </head>
-<body>
+<body id="home">
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
  <symbol id="ice" viewBox="0 0 44 44"><path d="m5 12.5 17-9 17 9v19l-17 9-17-9Zm0 0 17 9 17-9M22 21.5v19m-8.5-23.4 17-9M5 22l8.5 4.5V17M30.5 26.5V36m0-9.5L39 22"/></symbol>
  <symbol id="cube" viewBox="0 0 24 24"><path d="M12 2 3 6.8v10.4l9 4.8 9-4.8V6.8ZM3 6.8l9 5 9-5M12 11.8V22"/><path d="m7.5 4.4 9 4.9"/></symbol>
@@ -31,104 +25,122 @@
  <symbol id="downloadIcon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></symbol>
  <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m17 7-3 7-7 3 3-7Z"/></symbol>
  <symbol id="menu" viewBox="0 0 24 24"><path d="M2 7h20M2 16h20"/></symbol>
- <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z" fill="currentColor" stroke="none"/></symbol>
  <symbol id="foot" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="m6 12 2-4 4-1 3 4 4 1m-7-5-2 7 5 3 1 5M5 21l4-3 1-4"/></symbol>
  <symbol id="copy" viewBox="0 0 24 24"><path d="M14 10a5 5 0 0 0-7-1l-3 3a5 5 0 0 0 7 7l2-2M10 14a5 5 0 0 0 7 1l3-3a5 5 0 1 0-7-7l-2 2"/></symbol>
+
+ <symbol id="arrow" viewBox="0 0 32 24"><path d="M2 12h27m-9-9 9 9-9 9"/></symbol>
+ <symbol id="truck" viewBox="0 0 32 32"><path d="M3 21V8h15v13M3 18h15m0-7h6l5 7v5h-2m-7 0h-8M6 23H3v-2m19-10v7h7"/><circle cx="9" cy="23" r="3.3"/><circle cx="23.5" cy="23" r="3.3"/></symbol>
+ <symbol id="skin" viewBox="0 0 32 32"><circle cx="16" cy="10" r="5.5"/><path d="M6 27v-1a9 8 0 0 1 9-8h2a9 8 0 0 1 9 8v1ZM3 13v-3M29 13v-3M2 19q14 10 28 0"/></symbol>
+ <symbol id="flake" viewBox="0 0 32 32"><path d="M16 2v28M4 9l24 14M4 23 28 9M12 5l4 4 4-4m-8 22 4-4 4 4M5 14l5.2-1.5-1.4-5.3M27 18l-5.2 1.5 1.4 5.3M5 18l5.2 1.5-1.4 5.3M27 14l-5.2-1.5 1.4-5.3"/></symbol>
+ <symbol id="bell" viewBox="0 0 32 32"><path d="M4 23h24c-4-3-4-6-4-10a8 8 0 0 0-16 0c0 4 0 7-4 10Zm9 3a3 3 0 0 0 6 0M16 2v3M3 11q0-4 3-7m23 7q0-4-3-7"/></symbol>
+ <symbol id="fight" viewBox="0 0 32 32"><path d="m3 3 6 2 14 14-4 4L5 9 3 3Zm13 23 10-10m-4 6 7 7M21 11l5-5 3-3-2 6-5 5M10 18l-3 3M4 16l11 11m-5-5-7 7"/></symbol>
+ <symbol id="album" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 4-5 5 5"/><circle cx="9" cy="8.5" r="1"/></symbol>
+ <symbol id="helpIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2c-1 1-2 1.3-2 3M12 17v.1"/></symbol>
 </defs></svg>
-<a class="skip" href="#gallery">跳到建筑图集</a>
-<main>
-<section id="home" class="hero" aria-label="曲园十二月" aria-roledescription="轮播图">
- <div class="art" aria-hidden="true"><img id="lead" class="frame show" fetchpriority="high" src="assets/central-c_plaza.webp" srcset="assets/central-c_plaza-sm.webp 850w, assets/central-c_plaza.webp 1900w" sizes="(max-width:670px) 1250px, 100vw" alt=""></div>
- <header class="mast wrap">
-   <a href="#home" class="logo"><svg><use href="#ice"/></svg><span>芝麻冰</span></a>
-   <nav id="nav" aria-label="主导航">
-    <a href="#home" aria-current="page">首页</a><a href="#gallery">建筑图集</a><a href="#blocks">方块校园</a><a href="#notes">创作手记</a>
-   </nav>
-   <div class="utils">
-    <button id="filmBtn" type="button" aria-label="播放 35 秒短片《曲园十二月》" aria-haspopup="dialog"><svg><use href="#play"/></svg><span>短片</span></button>
-    <button id="soundBtn" type="button" title="播放《檐下初灯》" aria-label="播放配乐《檐下初灯》" aria-pressed="false"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span></button>
-    <button type="button" id="guideBtn" aria-label="打开 Astra 导览" aria-haspopup="dialog" title="Astra 导览"><span class="face"><img width="2000" height="1116" src="assets/profile.webp" alt="白龙导览员 Astra"></span><span>Astra</span></button>
-    <button id="menuBtn" type="button" aria-expanded="false" aria-controls="nav" aria-label="菜单"><svg><use href="#menu"/></svg></button>
-   </div>
+<a href="#modes" class="skip">跳到玩法</a>
+<div class="page">
+ <header>
+  <div class="brand">
+   <h1>曲园十二月</h1><span class="seal" aria-hidden="true">日照</span>
+  </div>
+  <nav aria-label="校园与下载">
+   <a href="#guide"><svg aria-hidden="true"><use href="#map"/></svg><span>校园导览</span></a>
+   <a href="#gallery"><svg aria-hidden="true"><use href="#album"/></svg><span>建筑图集</span></a>
+   <a href="#help"><svg aria-hidden="true"><use href="#helpIcon"/></svg><span>玩法说明</span></a>
+   <a class="download" href="play/"><svg aria-hidden="true"><use href="#downloadIcon"/></svg><span>下载</span></a>
+  </nav>
  </header>
- <div class="heroText wrap">
-   <p class="where"><svg><use href="#loc"/></svg>曲阜师范大学<span>·</span>日照校区</p>
-   <h1>曲园十二月<span class="stamp" aria-hidden="true">日照</span></h1>
-   <div class="actions">
-    <a class="cta" id="fineExplore" href="campus/?v=7727ab04059a&amp;fine=1&amp;quality=high&amp;spot=4&amp;time=1"><svg><use href="#foot"/></svg>最高精度漫游<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></a>
-    <a class="cta frosted" id="explore" href="campus/?v=7727ab04059a"><svg><use href="#map"/></svg>全校简版</a>
-    <a class="cta frosted" id="secondary" href="winter/?v=361#central"><svg><use href="#cube"/></svg>3D 单栋漫游</a>
-   </div>
-   <p class="survival-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 14.4A9.15 9.15 0 0 1 9.6 3.2 9.1 9.1 0 1 0 20.8 14.4Z"/><path d="M17 2v7M13.5 5.5h7"/></svg><a style="color:inherit;text-underline-offset:4px" href="campus/?v=7727ab04059a&amp;tp=1&amp;truck=1">第三人称 · 开大运 ↗</a><a style="color:inherit;text-underline-offset:4px" href="play/">闭馆铃 / MC 63.5 ↗</a><a style="color:inherit;text-underline-offset:4px" href="snow/auto.html">雪球机枪 360° ↗</a></p>
- </div>
- <div class="heroEnd wrap">
-   <div class="slideInfo" aria-live="polite" aria-atomic="true"><span id="counter">01</span><div class="meter" aria-hidden="true"><i></i></div><span id="total">05</span><span id="caption">日月广场 · C 楼</span></div>
-   <div class="reel" aria-label="切换建筑">
-     <button type="button" class="round prev" aria-label="上一幅"><svg><use href="#chev"/></svg></button>
-     <div class="previews"></div>
-     <button type="button" class="round next" aria-label="下一幅"><svg><use href="#chev"/></svg></button>
-   </div>
- </div>
-</section>
-<section id="gallery" class="paper">
- <div class="wrap">
-  <div class="galleryHead">
-   <div class="sectionTitle"><h2>建筑图集</h2><span class="introCount">5 栋建筑，29 个视角</span></div>
-   <div class="filters" role="group" aria-label="图集筛选"><button type="button" data-filter="all" aria-pressed="true">全部</button><button type="button" data-filter="day" aria-pressed="false">日景</button><button type="button" data-filter="night" aria-pressed="false">夜景</button><button type="button" data-filter="detail" aria-pressed="false">细节</button></div>
+ <main id="modes">
+  <div class="modes">
+   <a id="fineExplore" class="mode roam" href="campus/?v=7727ab04059a&amp;fine=1&amp;quality=high&amp;spot=4&amp;time=1">
+    <img class="view" fetchpriority="high" width="1900" height="1042" src="assets/central-c_plaza.webp" srcset="assets/central-c_plaza-sm.webp 850w, assets/central-c_plaza.webp 1900w" sizes="(max-width:680px) 115vw, 78vw" alt="">
+    <div class="label"><h2>校园漫游</h2><span>出发<svg aria-hidden="true"><use href="#arrow"/></svg></span></div>
+   </a>
+   <a class="mode party" href="snow/auto.html">
+    <img class="view" fetchpriority="high" src="assets/central-c_blue-sm.webp" width="850" height="450" alt="">
+    <div class="flurry"></div>
+    <img class="mascot" src="assets/volley.webp" width="1120" height="1120" alt="">
+    <img class="snowball" src="assets/snowball.webp" width="1200" height="600" alt="">
+    <div class="label"><h2>雪球派对</h2><span>开始连发<svg aria-hidden="true"><use href="#arrow"/></svg></span></div>
+   </a>
   </div>
-  <div id="grid" aria-live="polite"></div>
-  <noscript><p>打开 JavaScript 可浏览全部机位。也可以直接看 <a href="assets/library-lib_east.webp">图书馆</a> 和 <a href="assets/s-dusk.webp">S 楼</a>。</p></noscript>
- </div>
-</section>
-<section id="blocks" class="wrap">
- <div class="blockart"><img src="assets/blocks.webp" width="1560" height="852" loading="lazy" alt="三维方块版校园的西门，门前是红白色校门与草坪"></div>
- <div class="blockcopy">
-   <p class="kicker">Minecraft · Java 1.20.1</p>
-   <h2>方块校园</h2>
-   <p>从西门出发，过智慧桥，走到日月广场。这里的一米，刚好是一个方块。</p>
-   <div class="choices"><a class="cta ink" href="campus/?blocks=1"><svg><use href="#cube"/></svg>在线体验</a><button id="download" type="button" aria-haspopup="dialog"><svg><use href="#downloadIcon"/></svg>下载地图</button></div>
- </div>
-</section>
-<section class="wrap" id="notes">
- <div class="notesHead"><h2>创作手记</h2><div class="signed"><svg><use href="#ice"/></svg>芝麻冰</div></div>
- <div class="prose">
- <p>冬天的曲园有两种红。一种在日月广场，太阳照着 C 楼，把玻璃也染成了暖色。另一种在傍晚，S 楼的窗灯一盏盏亮起来，墙面慢慢沉进蓝色里。</p>
- <p>这次我把沿路拍下的画面和校园地图放在一起，在 Blender 里重新搭了五栋楼。外廊楼的折返楼梯、图书馆前的水岸，还有窗下弯曲的空调管线，都可以在图集里找到。</p>
- <p>选「最高精度漫游」，可以沿校园道路一直走。靠近 C 楼、E 楼、S 楼、图书馆和南区外廊楼时，会额外载入精细模型，图书馆含五层室内。楼体先加载约 0.46～2.28 MB，再逐步补齐高清材质。图书馆贴图约 20 MB，其他楼之间可共用部分贴图。想少用流量，可以选「全校简版」。在「3D 单栋漫游」里，一次只打开一栋楼和它的庭院。没有拍到的立面、室内和部分尺寸做了估绘。作品由个人制作，与校方无隶属关系。</p>
- <div class="textlinks shortcuts"><a href="snow/auto.html" style="font-weight:700">雪球机枪 360°</a><a href="snow/">雪球单发</a><a href="campus/?v=7727ab04059a&amp;fine=1&amp;spot=net">西操射艺场地</a><a href="campus/?v=7727ab04059a&amp;fine=1&amp;quality=high&amp;spot=5&amp;study=0">图书馆一楼</a><a href="campus/?v=7727ab04059a&spot=sun">阳光会场</a><a href="campus/?v=7727ab04059a&spot=bridge">音乐厅连廊</a><a href="campus/?v=7727ab04059a&spot=crest">校徽石</a><a href="campus/?v=7727ab04059a&spot=words">我爱曲园</a><a href="campus/?v=7727ab04059a&spot=sail">师说</a></div>
- <div class="textlinks"><a href="campus/map.html"><svg><use href="#map"/></svg>校园地图</a><a href="walk/#central">完整场景</a><button id="creditsBtn" type="button">制作与来源</button><button id="copyBtn" type="button"><svg><use href="#copy"/></svg>复制链接</button></div>
- </div>
-</section>
-</main>
-<footer><div class="wrap"><a href="#home" class="logo"><svg><use href="#ice"/></svg><span>芝麻冰</span></a><span>© 2026 芝麻冰 · 曲园十二月</span><a href="#home">回到顶部</a></div></footer>
-<audio id="music" src="assets/winter.mp3" preload="none" loop></audio>
+  <nav class="rail" aria-label="更多玩法">
+   <a id="third" href="campus/?v=7727ab04059a&amp;tp=1"><svg aria-hidden="true"><use href="#skin"/></svg><span>第三人称</span></a>
+   <a id="truckRun" href="campus/?v=7727ab04059a&amp;tp=1&amp;truck=1"><svg aria-hidden="true"><use href="#truck"/></svg><span>开大运</span></a>
+   <a id="single" href="snow/"><svg aria-hidden="true"><use href="#flake"/></svg><span>雪球单发</span></a>
+   <a id="blockPlay" href="campus/?blocks=1"><svg aria-hidden="true"><use href="#cube"/></svg><span>方块校园</span></a>
+   <a id="story" href="campus/?story=1"><svg aria-hidden="true"><use href="#bell"/></svg><span>最后一次下课</span></a>
+   <a id="duelPlay" href="duel/"><svg aria-hidden="true"><use href="#fight"/></svg><span>日月广场对决<small>单人</small></span></a>
+  </nav>
+ </main>
+ <footer>
+  <div class="signature">
+   <svg viewBox="0 0 82 32" aria-hidden="true"><circle cx="64" cy="10" r="8" fill="#cc432c" stroke="none"/><path d="M1 29h80M4 29V18l14-2m0 13V8L53 3v26m0-26 6 3v23m0-11h15v11M18 11l35-5M23 14v9m5-10v9m5-10v10m5-11v11m5-11v11m5-12v11M19 24l34-2M30 29v-5m10 5v-6"/></svg>
+   <a href="#home" aria-label="芝麻冰 · 回到顶部"><b>芝麻冰</b></a><span>曲阜师范大学 · 日照校区</span>
+  </div>
+  <nav aria-label="作品">
+   <button id="soundBtn" type="button" aria-label="播放配乐《檐下初灯》" aria-pressed="false"><svg aria-hidden="true"><use href="#sound"/></svg>配乐</button>
+   <a href="#notes">创作手记</a>
+   <a href="#credits">制作与来源</a>
+   <button id="copyBtn" type="button"><svg aria-hidden="true"><use href="#copy"/></svg>复制链接</button>
+  </nav>
+ </footer>
+</div>
 <div id="toast" role="status"></div>
-<dialog id="film" aria-label="短片《曲园十二月》">
- <button type="button" aria-label="关闭短片" class="close"><svg><use href="#close"/></svg></button>
- <video id="player" width="900" height="1600" preload="none" playsinline webkit-playsinline controls aria-label="曲园十二月 · 35 秒"></video>
- <a href="assets/december-35.mp4?v=347" id="directFilm" hidden>直接打开短片</a>
-</dialog>
-<dialog id="guide" class="surface" aria-labelledby="guideHeading">
- <button type="button" aria-label="关闭" class="close"><svg><use href="#close"/></svg></button>
- <div class="guideBody">
-  <div class="portrait" aria-hidden="true"><div><img data-src="assets/astra.jpg" width="2000" height="1116" alt=""></div></div>
-  <div class="guideText"><p class="kicker">Astra · 校园导览</p><h2 id="guideHeading">想从哪里出发？</h2>
-  <a href="campus/?v=7727ab04059a&amp;fine=1&amp;quality=high&amp;spot=4&amp;time=1"><svg><use href="#foot"/></svg><div><b>最高精度漫游</b><small>27 处地点，靠近时载入精细楼体</small></div></a>
-  <a href="campus/?v=7727ab04059a"><svg><use href="#map"/></svg><div><b>全校简版</b><small>24 处地点，可快跑或自动前行</small></div></a>
-  <a href="winter/?v=361#central"><svg><use href="#cube"/></svg><div><b>3D 单栋漫游</b><small id="hint">五栋建筑可选，每次只加载一栋</small></div></a>  <a href="lite/"><svg><use href="#compass"/></svg><div><b>单栋看楼</b><small>省流环看 · 每栋 1～3 MB</small></div></a>
-  <a href="campus/?story=1"><svg><use href="#play"/></svg><div><b>最后一次下课</b><small>跟着镜头走一段放学路</small></div></a>
-  <a href="#gallery"><svg><use href="#stack"/></svg><div><b>只看建筑图集</b><small>不加载三维场景，更省流量</small></div></a>
-  </div>
+<audio id="music" preload="none" loop src="assets/winter.mp3"></audio>
+<dialog id="guide" aria-labelledby="guideTitle">
+ <button class="close" type="button" aria-label="关闭"><svg aria-hidden="true"><use href="#close"/></svg></button><h2 id="guideTitle">校园导览</h2>
+ <div class="links">
+  <a href="campus/?v=7727ab04059a&amp;fine=1&amp;quality=high&amp;spot=4&amp;time=1">最高精度漫游</a>
+  <a id="explore" href="campus/?v=7727ab04059a">全校简版</a>
+  <a href="campus/map.html">校园地图</a>
+  <a href="lite/">单栋看楼</a>
+  <a href="walk/#central">完整场景</a>
+  <a href="campus/">全校漫游</a>
  </div>
+ <h3>地点直达</h3>
+ <div class="links">
+  <a href="campus/?v=7727ab04059a&amp;fine=1&amp;spot=net">西操射艺场地</a>
+  <a href="campus/?v=7727ab04059a&amp;fine=1&amp;quality=high&amp;spot=5&amp;study=0">图书馆一楼</a>
+  <a href="campus/?v=7727ab04059a&amp;spot=sun">阳光会场</a>
+  <a href="campus/?v=7727ab04059a&amp;spot=bridge">音乐厅连廊</a>
+  <a href="campus/?v=7727ab04059a&amp;spot=crest">校徽石</a>
+  <a href="campus/?v=7727ab04059a&amp;spot=words">我爱曲园</a>
+  <a href="campus/?v=7727ab04059a&amp;spot=sail">师说</a>
+  <a href="campus/?v=7727ab04059a&amp;spot=3&amp;tp=1&amp;truck=1">日月广场开大运</a>
+  <a href="snow/bridge.html">智慧桥打雪球</a>
+ </div>
+ <h3><a href="winter/#central">3D 单栋漫游 <svg aria-hidden="true"><use href="#arrow"/></svg></a></h3>
+ <div class="links">
+  <a href="winter/?v=361#central">C 楼</a>
+  <a href="winter/?v=361#library">图书馆</a>
+  <a href="winter/?v=361#s">S 楼</a>
+  <a href="winter/?v=361#east">南区外廊楼</a>
+  <a href="winter/?v=361#arcade">E 楼</a>
+ </div>
+</dialog>
+<dialog id="help" aria-labelledby="helpTitle">
+ <button class="close" type="button" aria-label="关闭"><svg aria-hidden="true"><use href="#close"/></svg></button><h2 id="helpTitle">玩法说明</h2>
+ <h3>校园漫游</h3>
+ <p>用 W、A、S、D 行走，拖动画面环顾四周。手机上用左侧摇杆移动，在右侧滑动转向。点「换地点」可以跳到另一处。</p>
+ <p>想换皮肤，选「第三人称」。想开车，选「开大运」。</p>
+ <h3>雪球派对</h3>
+ <p>拖动瞄准，按住 F 或屏幕上的「扫射」连发。想慢慢瞄，选「雪球单发」。按 R 或点「复原」恢复场景。</p>
+ <div class="links"><a href="#guide">校园导览</a><a href="#blocks">方块校园与地图下载</a><a href="play/">闭馆铃与离线下载</a></div>
+</dialog>
+<dialog id="gallery" aria-labelledby="galleryTitle">
+ <button class="close" type="button" aria-label="关闭"><svg aria-hidden="true"><use href="#close"/></svg></button><h2 id="galleryTitle">建筑图集</h2>
+ <div class="filters" role="group" aria-label="图集筛选"><button type="button" data-filter="all" aria-pressed="true">全部</button><button type="button" data-filter="day" aria-pressed="false">日景</button><button type="button" data-filter="night" aria-pressed="false">夜景</button><button type="button" data-filter="detail" aria-pressed="false">细节</button></div>
+ <div id="grid" aria-live="polite"></div>
 </dialog>
 <dialog id="lightbox" aria-labelledby="lightName">
  <div class="lightbar"><div><b id="lightName"></b><span id="lightCount"></span></div><button type="button" aria-label="关闭" class="close"><svg><use href="#close"/></svg></button></div>
  <div class="stage"><img alt="" id="still"><button type="button" class="round prev" aria-label="上一张"><svg><use href="#chev"/></svg></button><button type="button" class="round next" aria-label="下一张"><svg><use href="#chev"/></svg></button></div>
  <div class="lightfoot"><div><h3 id="lightShot"></h3><p id="lightNote"></p></div><div id="thumbs"></div></div>
 </dialog>
-<dialog id="downloadBox" class="surface textBox" aria-labelledby="mcTitle">
+<dialog id="blocks" class="surface textBox" aria-labelledby="mcTitle">
  <button type="button" aria-label="关闭" class="close"><svg><use href="#close"/></svg></button>
- <h2 id="mcTitle">方块校园 · 63.5</h2><p>Minecraft Java 1.20.1 · 写实光影版。下列两种安装方式选一种即可。</p>
+ <h2 id="mcTitle">方块校园 · 63.5</h2><div class="links"><a href="campus/?blocks=1">在线体验</a><a href="play/#mc">下载说明</a></div><p>Minecraft Java 1.20.1 · 写实光影版。下列两种安装方式选一种即可。</p>
  <a class="cta ink" href="https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/quyuan-pcl2-modpack-63.5.zip"><svg><use href="#downloadIcon"/></svg>下载 PCL2 整合包 · 55.07 MiB</a>
  <p>推荐将完整 ZIP 拖入 PCL2 安装。内含存档、光影、材质及第三方许可。</p>
  <p><a href="https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/quyuan-java-1.20.1-63.5.zip">仅下载 63.5 存档 · 27.15 MiB</a>　解压后把 <code>Quyuan-Rizhao-635B</code> 放入实例的 <code>saves</code> 目录，保留已有存档。进入世界后输入 <code>/function quyuan:tour</code> 导览。</p>
@@ -141,12 +153,20 @@
  <a id="fullTrip" href="campus/" class="cta ink">进入全校漫游</a>
  <div class="triplinks"><a href="campus/map.html">看平面图</a><a href="winter/#central">3D 单栋漫游</a><a href="#gallery">建筑图集</a></div>
 </dialog>
+<dialog id="notes" aria-labelledby="notesTitle">
+ <button class="close" type="button" aria-label="关闭"><svg aria-hidden="true"><use href="#close"/></svg></button><h2 id="notesTitle">创作手记</h2>
+ <p>冬天的曲园有两种红。一种在日月广场，太阳照着 C 楼，把玻璃也染成了暖色。另一种在傍晚，S 楼的窗灯一盏盏亮起来，墙面慢慢沉进蓝色里。</p>
+ <p>这次我把沿路拍下的画面和校园地图放在一起，重新搭了五栋楼。外廊楼的折返楼梯、图书馆前的水岸，还有窗下弯曲的空调管线，都可以在图集里找到。</p>
+ <p>沿路走近 C 楼、E 楼、S 楼、图书馆和南区外廊楼时，会加载精细模型。没有拍到的立面、室内和部分尺寸做了估绘。</p>
+ <div class="links"><a href="#gallery">建筑图集</a><a href="#credits">制作与来源</a></div>
+</dialog>
 <dialog id="credits" class="surface textBox" aria-labelledby="creditsTitle">
  <button type="button" aria-label="关闭" class="close"><svg><use href="#close"/></svg></button>
  <h2 id="creditsTitle">制作与来源</h2>
- <p>自有代码采用 MIT，原创模型与教程采用 CC BY-SA 4.0。宣传片和配乐保留版权。<a href="https://github.com/clpyjf813428-hash/quyuan-december/blob/main/LICENSING.md" target="_blank" rel="noopener noreferrer">查看许可与署名示例</a>。</p>
- <p>芝麻冰的个人三维作品。Astra 是这个网站的白龙导览员，形象由芝麻冰提供。配乐《檐下初灯》由本项目创作。</p>
+ <p>自有代码采用 MIT，原创模型与教程采用 CC BY-SA 4.0。配乐保留版权。<a href="https://github.com/clpyjf813428-hash/quyuan-december/blob/main/LICENSING.md" target="_blank" rel="noopener noreferrer">查看许可与署名示例</a>。</p>
+ <p>芝麻冰的个人三维作品，与校方无隶属关系。配乐《檐下初灯》由本项目创作。</p>
  <p>地图参考 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>（ODbL）。部分材质与环境来自 <a href="https://polyhaven.com/license" target="_blank" rel="noopener noreferrer">Poly Haven</a>（CC0）。</p>
  <p>模型压缩使用 <a href="lite/license.txt">meshoptimizer</a>，交互显示使用 <a href="walk/LICENSE.txt">Three.js</a>。标题采用 <a href="assets/brush-license.txt">马善政楷书</a>。查看 <a href="campus/credits.txt">全校漫游署名</a>。</p>
 </dialog>
-</body></html>
+</body>
+</html>
