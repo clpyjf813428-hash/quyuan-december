@@ -97,17 +97,25 @@ def main():
         "walk_setpose",
     )
 
+    # 6b. Guard fine-building LOD toggle so demolished buildings stay hidden until restored
+    txt = patch_once(
+        txt,
+        'for(let g of ur)g.shell=r.getObjectByName(g.id);function f(g,v){g.active!==v&&(g.active=v,wu[dm(g.id)]=+v,g.shell.visible=!v,g.id==="no1"&&s&&(s.visible=!v),g.loaded.visible=v,e.shadowMap.needsUpdate=!0)}',
+        'for(let g of ur)g.shell=r.getObjectByName(g.id);function f(g,v){if(window.__quyuanExtras?.isDemolished?.(g.id)){g.active=!1,wu[dm(g.id)]=0,g.shell&&(g.shell.visible=!1),g.id==="no1"&&s&&(s.visible=!1),g.loaded&&(g.loaded.visible=!1);return}g.active!==v&&(g.active=v,wu[dm(g.id)]=+v,g.shell.visible=!v,g.id==="no1"&&s&&(s.visible=!v),g.loaded.visible=v,e.shadowMap.needsUpdate=!0)}',
+        "fine_demolish_guard",
+    )
+
     # 7. Expose window.quyuanHost and dynamically load campus/play-extras.js right after Lu(100);
     host_snippet = (
         f'{MARKER}'
         'window.quyuanHost={'
-        'scene:Fi,camera:Ot,renderer:fn,canvas:Ua,walk:Zs,invalidate:Bn,sun:Qt,skyDome:Em,assets:Br,'
+        'scene:Fi,camera:Ot,renderer:fn,canvas:Ua,walk:Zs,invalidate:Bn,sun:Qt,skyDome:Em,assets:Br,fineBuildings:ur,'
         'THREE:{Group:lt,Vector3:D,Quaternion:ft,Euler:Wn,Box3:ht,Raycaster:sc,Mesh:Ue,Color:de,'
-        'SpotLight:As,PointLight:Es,MeshBasicMaterial:Mt,MeshStandardMaterial:_n,'
+        'SpotLight:As,PointLight:Es,MeshBasicMaterial:Mt,MeshStandardMaterial:_n,BoxGeometry:Yt,SphereGeometry:$o,'
         'CircleGeometry:gh,CylinderGeometry:Ci,ConeGeometry:bh,PlaneGeometry:kt,DoubleSide:Mn,CanvasTexture:ti,'
         'GLTFLoader:kr,gltfLoader:a3}'
         '};'
-        'import("./play-extras.js?v=1").catch(e=>console.warn("quyuan extras:",e));'
+        'import("./play-extras.js?v=2").catch(e=>console.warn("quyuan extras:",e));'
     )
     txt = patch_once(
         txt,

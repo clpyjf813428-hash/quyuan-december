@@ -106,6 +106,19 @@ function initExtras() {
     turbo: false,
     lastTruckShadow: 0,
     hornUntil: 0,
+
+    // Building demolition system ("百吨王拆建筑")
+    destructibles: [],
+    destructiblesById: new Map(),
+    demolishedIds: new Set(),
+    demolishedZones: [], // { id, minX, maxX, minZ, maxZ, baseY }
+    collapsing: [],      // active 1.15s collapse animations
+    debris: [],          // 3D tumbling rubble chunks (pooled)
+    dustPuffs: [],       // expanding billowing dust clouds
+    debrisGroup: new THREE.Group(),
+    camShake: 0,
+    restoreGraceUntil: 0,
+    raycaster: new THREE.Raycaster(),
   };
 
   state.avatarRoot.name = "QuyuanPlayerAvatar";
@@ -115,6 +128,77 @@ function initExtras() {
   state.truckRoot.name = "QuyuanDayunTruck";
   state.truckRoot.visible = false;
   scene.add(state.truckRoot);
+
+  state.debrisGroup.name = "QuyuanDemolitionVFX";
+  scene.add(state.debrisGroup);
+
+  // ---- Build Curated Destructible Campus Building Registry ----
+  const DESTRUCTIBLE_GROUPS = new Set(["Teaching", "Residence", "Housing"]);
+  const DESTRUCTIBLE_IDS = new Set([
+    "sun", "lib", "c", "axis_west_gate", "axis_confucius", "quyuan",
+    "north_gate", "south_gate", "red_arch", "binzhou_bridge",
+    "art_stone", "food_site", "street_gate", "street_bridge", "street_courts",
+  ]);
+  const rubbleGeo = new THREE.BoxGeometry(1, 1, 1);
+  const dustGeo = new THREE.SphereGeometry(1, 10, 8);
+  const rubbleMatCache = new Map();
+  function getRubbleMat(hex) {
+    if (!rubbleMatCache.has(hex)) {
+      rubbleMatCache.set(hex, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.86, metalness: 0.06 }));
+    }
+    return rubbleMatCache.get(hex);
+  }
+
+  function samplePalette(nodes) {
+    const cols = [];
+    for (const n of nodes) {
+      if (!n || !n.isMesh) continue;
+      const mats = Array.isArray(n.material) ? n.material : [n.material];
+      for (const m of mats) {
+        if (m && m.color && typeof m.color.getHex === "function") {
+          const hex = m.color.getHex();
+          if (hex > 0x050505 && !cols.includes(hex)) cols.push(hex);
+        }
+        if (cols.length >= 4) break;
+      }
+      if (cols.length >= 4) break;
+    }
+    if (!cols.length) return [0x9e3c32, 0xc9c0b2, 0x35434d, 0xd8cfc2];
+    // Ensure lively architectural contrast (brick/concrete/glass accents) in debris chunks
+    if (cols.length < 3) cols.push(0x9b3b31, 0x434c54, 0xc7bfb2);
+    return cols;
+  }
+
+  function initDestructibles() {
+    if (!host.assets) return;
+    const fineList = host.fineBuildings || [];
+    for (const asset of host.assets.values()) {
+      if (!asset || !asset.nodes || !asset.nodes.length || !asset.box) continue;
+      if (!DESTRUCTIBLE_GROUPS.has(asset.group) && !DESTRUCTIBLE_IDS.has(asset.id)) continue;
+      const box = asset.box.clone();
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      if (size.y < 0.8) continue; // skip completely flat decals
+      const fineEntry = fineList.find(fb => fb.id === asset.id || (fb.id === "no1" && asset.id === "hotel")) || null;
+      const entry = {
+        id: asset.id,
+        name: asset.name || asset.id,
+        asset,
+        fineEntry,
+        box,
+        pivot: new THREE.Vector3(center.x, box.min.y, center.z),
+        size,
+        palette: samplePalette(asset.nodes),
+        savedNodes: null,
+        savedFine: null,
+      };
+      state.destructibles.push(entry);
+      state.destructiblesById.set(entry.id, entry);
+    }
+  }
+  initDestructibles();
 
   // Soft contact shadow disc helper
   function makeContactShadow(rx, rz, opacity = 0.34) {
@@ -194,6 +278,486 @@ function initExtras() {
       state.hornUntil = performance.now() + 650;
       showTip("大运重卡：叭——！！", 1100);
     } catch {}
+  }
+
+  // ---- Web Audio Layered Crash + Concrete Crumble + Glass Shatter SFX ----
+  function playDemolishSound() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+
+      // 1. Sub-bass heavy impact boom
+      const boomOsc = audioCtx.createOscillator();
+      const boomGain = audioCtx.createGain();
+      boomOsc.type = "triangle";
+      boomOsc.frequency.setValueAtTime(118, now);
+      boomOsc.frequency.exponentialRampToValueAtTime(26, now + 0.42);
+      boomGain.gain.setValueAtTime(0.45, now);
+      boomGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+      boomOsc.connect(boomGain);
+      boomGain.connect(audioCtx.destination);
+      boomOsc.start(now);
+      boomOsc.stop(now + 0.50);
+
+      // 2. Concrete collapse & tumbling rubble roar (filtered noise)
+      const dur = 1.05;
+      const sampleCount = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, sampleCount, audioCtx.sampleRate);
+      const ch = buf.getChannelData(0);
+      let prev = 0;
+      for (let i = 0; i < sampleCount; i++) {
+        const white = Math.random() * 2 - 1;
+        prev = prev * 0.65 + white * 0.35;
+        ch[i] = prev;
+      }
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buf;
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(1400, now);
+      lp.frequency.exponentialRampToValueAtTime(180, now + dur);
+      const ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(0.38, now);
+      ng.gain.exponentialRampToValueAtTime(0.002, now + dur);
+      noise.connect(lp);
+      lp.connect(ng);
+      ng.connect(audioCtx.destination);
+      noise.start(now);
+
+      // 3. Brief crisp glass/brick shatter burst
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.setValueAtTime(2400, now);
+      const hg = audioCtx.createGain();
+      hg.gain.setValueAtTime(0.16, now);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      const shatter = audioCtx.createBufferSource();
+      shatter.buffer = buf;
+      shatter.connect(hp);
+      hp.connect(hg);
+      hg.connect(audioCtx.destination);
+      shatter.start(now, 0, 0.30);
+    } catch {}
+  }
+
+  // ---- Demolish a Campus Building & Spawn 3D Rubble + Billowing Dust ----
+  function snapshotNodes(objs) {
+    return objs.filter(Boolean).map(o => ({
+      obj: o,
+      pos: o.position.clone(),
+      quat: o.quaternion.clone(),
+      scale: o.scale.clone(),
+      vis: o.visible,
+    }));
+  }
+
+  function spawnDebrisAndDust(entry, hitPt, impactDir, impactSpeed) {
+    const baseY = clamp(Math.min(entry.box.min.y, state.ty), -2.5, 6.0);
+    const maxDebris = 280;
+    const count = Math.min(54, Math.max(30, Math.round(22 + Math.cbrt(entry.size.x * entry.size.y * entry.size.z) * 1.4)));
+
+    // Keep global rubble pool bounded for silky 60fps even after demolishing 20+ buildings!
+    while (state.debris.length + count > maxDebris && state.debris.length > 0) {
+      const old = state.debris.shift();
+      state.debrisGroup.remove(old.mesh);
+    }
+
+    const spreadX = Math.min(entry.size.x * 0.42, 16);
+    const spreadZ = Math.min(entry.size.z * 0.42, 16);
+    const spreadY = Math.min(entry.size.y * 0.72, 14);
+    const blast = clamp(impactSpeed * 0.72, 7.5, 22);
+
+    for (let i = 0; i < count; i++) {
+      const hex = entry.palette[i % entry.palette.length];
+      const m = new THREE.Mesh(rubbleGeo, getRubbleMat(hex));
+      const sx = 0.38 + Math.random() * 1.05;
+      const sy = 0.28 + Math.random() * 0.85;
+      const sz = 0.38 + Math.random() * 1.05;
+      m.scale.set(sx, sy, sz);
+      // 45% erupt right from impact point, 55% burst from across the collapsing facade!
+      const nearHit = i < count * 0.45;
+      const px = nearHit
+        ? hitPt.x + (Math.random() - 0.5) * 4.2
+        : entry.pivot.x + (Math.random() - 0.5) * spreadX * 2;
+      const pz = nearHit
+        ? hitPt.z + (Math.random() - 0.5) * 4.2
+        : entry.pivot.z + (Math.random() - 0.5) * spreadZ * 2;
+      const py = baseY + 0.8 + Math.random() * (nearHit ? Math.min(5.5, spreadY) : spreadY);
+      m.position.set(px, py, pz);
+      m.rotation.set(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
+      m.castShadow = i < 18;
+      m.receiveShadow = true;
+      state.debrisGroup.add(m);
+
+      const outX = px - hitPt.x;
+      const outZ = pz - hitPt.z;
+      const outLen = Math.hypot(outX, outZ) || 1;
+      const vx = impactDir.x * blast * (0.45 + Math.random() * 0.75) + (outX / outLen) * (2.5 + Math.random() * 6.5) + (Math.random() - 0.5) * 4.5;
+      const vz = impactDir.z * blast * (0.45 + Math.random() * 0.75) + (outZ / outLen) * (2.5 + Math.random() * 6.5) + (Math.random() - 0.5) * 4.5;
+      const vy = 4.2 + Math.random() * (nearHit ? 10.5 : 7.5);
+      state.debris.push({
+        mesh: m,
+        vx, vy, vz,
+        rx: (Math.random() - 0.5) * 9.5,
+        ry: (Math.random() - 0.5) * 9.5,
+        rz: (Math.random() - 0.5) * 9.5,
+        floorY: baseY + sy * 0.45,
+        settled: false,
+      });
+    }
+
+    // Soft billowing dust clouds positioned ahead at impact site (never blocking chase camera!)
+    const puffCount = 14;
+    for (let i = 0; i < puffCount; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0xd8cec0 : 0xb9b0a2,
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+      });
+      const pm = new THREE.Mesh(dustGeo, mat);
+      const r0 = 0.65 + Math.random() * 0.65;
+      pm.scale.setScalar(r0);
+      pm.position.set(
+        hitPt.x * 0.65 + entry.pivot.x * 0.35 + impactDir.x * (1.8 + Math.random() * 3.5) + (Math.random() - 0.5) * Math.min(10, spreadX * 1.1),
+        baseY + 0.9 + Math.random() * 3.2,
+        hitPt.z * 0.65 + entry.pivot.z * 0.35 + impactDir.z * (1.8 + Math.random() * 3.5) + (Math.random() - 0.5) * Math.min(10, spreadZ * 1.1)
+      );
+      pm.renderOrder = 4;
+      state.debrisGroup.add(pm);
+      state.dustPuffs.push({
+        mesh: pm,
+        mat,
+        age: 0,
+        maxAge: 1.5 + Math.random() * 0.9,
+        r0,
+        r1: r0 * (2.4 + Math.random() * 1.4),
+        vx: impactDir.x * (2.0 + Math.random() * 3.6) + (Math.random() - 0.5) * 3.2,
+        vy: 1.6 + Math.random() * 2.8,
+        vz: impactDir.z * (2.0 + Math.random() * 3.6) + (Math.random() - 0.5) * 3.2,
+      });
+    }
+  }
+
+  function demolishBuilding(entry, hitPt, impactDir, impactSpeed) {
+    if (!entry || state.demolishedIds.has(entry.id)) return;
+    state.demolishedIds.add(entry.id);
+    if (entry.fineEntry && entry.fineEntry.id !== entry.id) {
+      state.demolishedIds.add(entry.fineEntry.id);
+    }
+
+    // Unlock footprint immediately so the Dayun truck plows cleanly through the ruins!
+    const baseY = clamp(state.ty, -2.5, 6.0);
+    state.demolishedZones.push({
+      id: entry.id,
+      minX: entry.box.min.x - 1.8,
+      maxX: entry.box.max.x + 1.8,
+      minZ: entry.box.min.z - 1.8,
+      maxZ: entry.box.max.z + 1.8,
+      baseY,
+    });
+
+    // Save pristine transforms so 「复原 (R)」 restores every single building cleanly!
+    if (!entry.savedNodes) {
+      entry.savedNodes = snapshotNodes(entry.asset.nodes);
+    }
+    const collapseList = [...entry.savedNodes];
+    if (entry.fineEntry) {
+      entry.fineEntry.active = false;
+      if (entry.fineEntry.loaded) {
+        if (!entry.savedFine) entry.savedFine = snapshotNodes([entry.fineEntry.loaded]);
+        collapseList.push(...entry.savedFine);
+      }
+      if (entry.fineEntry.shell && !entry.asset.nodes.includes(entry.fineEntry.shell)) {
+        const sSnap = snapshotNodes([entry.fineEntry.shell]);
+        entry.savedFine = (entry.savedFine || []).concat(sSnap);
+        collapseList.push(...sSnap);
+      }
+    }
+
+    // Compute horizontal tilt axis perpendicular to impact direction so building topples AWAY from truck!
+    const tiltAxis = new THREE.Vector3(impactDir.z, 0, -impactDir.x).normalize();
+    if (tiltAxis.lengthSq() < 0.01) tiltAxis.set(1, 0, 0);
+
+    state.collapsing.push({
+      entry,
+      nodes: collapseList,
+      pivot: entry.pivot.clone(),
+      tiltAxis,
+      dirX: impactDir.x,
+      dirZ: impactDir.z,
+      sinkDist: Math.max(4.5, entry.size.y * 1.08 + 1.5),
+      age: 0,
+      duration: 1.15,
+    });
+
+    spawnDebrisAndDust(entry, hitPt, impactDir, impactSpeed);
+    playDemolishSound();
+
+    // Juicy heavy impact punch, cab jolt & camera shake!
+    state.tSpeed *= 0.78;
+    state.tSuspPitch = -0.095;
+    state.camShake = Math.min(0.85, state.camShake + 0.62);
+    renderer.shadowMap.needsUpdate = true;
+
+    const count = state.demolishedZones.length;
+    showTip(`💥 百吨王拆毁【${entry.name}】！已摧毁 ${count} 栋（按 R 一键复原）`, 3200);
+    syncUI();
+    invalidate();
+  }
+
+  function restoreAllBuildings() {
+    const count = state.demolishedZones.length;
+    if (count === 0 && state.debris.length === 0) {
+      showTip("校园建筑完好无损，开大运去撞撞看！", 1800);
+      return;
+    }
+    // Restore every saved node transform & visibility cleanly
+    for (const entry of state.destructibles) {
+      if (entry.savedNodes) {
+        for (const s of entry.savedNodes) {
+          s.obj.position.copy(s.pos);
+          s.obj.quaternion.copy(s.quat);
+          s.obj.scale.copy(s.scale);
+          s.obj.visible = s.vis;
+        }
+        entry.savedNodes = null;
+      }
+      if (entry.savedFine) {
+        for (const s of entry.savedFine) {
+          s.obj.position.copy(s.pos);
+          s.obj.quaternion.copy(s.quat);
+          s.obj.scale.copy(s.scale);
+          s.obj.visible = s.vis;
+        }
+        entry.savedFine = null;
+      }
+    }
+    state.collapsing.length = 0;
+    state.demolishedIds.clear();
+    state.demolishedZones.length = 0;
+
+    // Clear all rubble chunks & dust puffs
+    for (const d of state.debris) state.debrisGroup.remove(d.mesh);
+    state.debris.length = 0;
+    for (const p of state.dustPuffs) {
+      state.debrisGroup.remove(p.mesh);
+      p.mat.dispose();
+    }
+    state.dustPuffs.length = 0;
+    state.camShake = 0;
+    state.tSpeed = 0;
+    state.restoreGraceUntil = performance.now() + 1400;
+
+    // If truck or player is currently inside a restored building footprint, safely relocate onto nearest open road!
+    if (state.truckSpawned && !Number.isFinite(walk.floor(state.tx, state.tz, state.ty))) {
+      const safe = findNearbyRoadSpot(state.tx, state.tz, state.ty, state.tHeading, walk.floor);
+      if (Number.isFinite(walk.floor(safe.x, safe.z, safe.y))) {
+        state.tx = safe.x;
+        state.tz = safe.z;
+        state.ty = safe.y;
+        state.tPitch = safe.pitch;
+        state.tRoll = safe.roll;
+        syncTruckTransform();
+        if (state.driving) {
+          walk.setPose(state.tx, state.tz, state.ty, state.tHeading, -0.17);
+        }
+      } else if (state.driving) {
+        // Deep inside a large building: safely reset to Riyue Plaza open avenue
+        const fallbackY = walk.floor(-186, 6, 0.15);
+        state.tx = -186; state.tz = 6; state.ty = Number.isFinite(fallbackY) ? fallbackY : 0.15;
+        state.tHeading = 0; state.tPitch = 0; state.tRoll = 0;
+        syncTruckTransform();
+        walk.setPose(state.tx, state.tz, state.ty, state.tHeading, -0.17);
+      }
+    }
+
+    renderer.shadowMap.needsUpdate = true;
+    syncUI();
+    showTip(`✨ 已一键复原全部 ${count} 栋曲园建筑！`, 2400);
+    invalidate();
+  }
+
+  function updateDemolitionVFX(dt) {
+    let active = false;
+
+    // 1. Animate collapsing buildings around their own world base pivot
+    if (state.collapsing.length) {
+      active = true;
+      const q = new THREE.Quaternion();
+      const offset = new THREE.Vector3();
+      for (let i = state.collapsing.length - 1; i >= 0; i--) {
+        const c = state.collapsing[i];
+        c.age += dt;
+        const t = clamp(c.age / c.duration, 0, 1);
+        const ease = t * t;
+        const tiltAngle = ease * 0.34; // ~19.5 deg topple away from truck!
+        const sinkY = -c.sinkDist * (t ** 2.15);
+        const tremor = (1 - t) * 0.24 * Math.sin(c.age * 54);
+        const shoveX = c.dirX * (2.2 * ease) + c.tiltAxis.x * tremor;
+        const shoveZ = c.dirZ * (2.2 * ease) + c.tiltAxis.z * tremor;
+        q.setFromAxisAngle(c.tiltAxis, tiltAngle);
+
+        for (const s of c.nodes) {
+          if (t >= 1) {
+            s.obj.visible = false;
+          } else {
+            offset.copy(s.pos).sub(c.pivot).applyQuaternion(q);
+            s.obj.position.copy(c.pivot).add(offset);
+            s.obj.position.x += shoveX;
+            s.obj.position.y += sinkY;
+            s.obj.position.z += shoveZ;
+            s.obj.quaternion.copy(q).multiply(s.quat);
+          }
+        }
+        if (t >= 1) {
+          state.collapsing.splice(i, 1);
+          renderer.shadowMap.needsUpdate = true;
+        }
+      }
+    }
+
+    // 2. Simulate tumbling 3D physics debris
+    for (let i = 0; i < state.debris.length; i++) {
+      const d = state.debris[i];
+      if (d.settled) continue;
+      active = true;
+      d.vy -= 19.5 * dt;
+      d.mesh.position.x += d.vx * dt;
+      d.mesh.position.y += d.vy * dt;
+      d.mesh.position.z += d.vz * dt;
+      d.mesh.rotation.x += d.rx * dt;
+      d.mesh.rotation.y += d.ry * dt;
+      d.mesh.rotation.z += d.rz * dt;
+      if (d.mesh.position.y <= d.floorY) {
+        d.mesh.position.y = d.floorY;
+        if (Math.abs(d.vy) > 1.8) {
+          d.vy = -d.vy * 0.30;
+          d.vx *= 0.62;
+          d.vz *= 0.62;
+          d.rx *= 0.55;
+          d.ry *= 0.55;
+          d.rz *= 0.55;
+        } else {
+          d.vx = d.vy = d.vz = 0;
+          d.settled = true;
+        }
+      }
+    }
+
+    // 3. Animate billowing dust clouds
+    for (let i = state.dustPuffs.length - 1; i >= 0; i--) {
+      active = true;
+      const p = state.dustPuffs[i];
+      p.age += dt;
+      const t = p.age / p.maxAge;
+      if (t >= 1) {
+        state.debrisGroup.remove(p.mesh);
+        p.mat.dispose();
+        state.dustPuffs.splice(i, 1);
+      } else {
+        p.mesh.position.x += p.vx * dt * (1 - t * 0.6);
+        p.mesh.position.y += p.vy * dt * (1 - t * 0.4);
+        p.mesh.position.z += p.vz * dt * (1 - t * 0.6);
+        const sc = p.r0 + (p.r1 - p.r0) * Math.sqrt(t);
+        p.mesh.scale.setScalar(sc);
+        p.mat.opacity = 0.28 * ((1 - t) ** 1.5);
+      }
+    }
+
+    // 4. Decay camera shake
+    if (state.camShake > 0.004) {
+      active = true;
+      state.camShake *= Math.exp(-dt * 6.5);
+    } else {
+      state.camShake = 0;
+    }
+
+    return active;
+  }
+
+  // Check if Dayun Heavy Truck bumper impacts any intact campus building!
+  function checkTruckBuildingImpact(blockedByWall = false) {
+    const absSpd = Math.abs(state.tSpeed);
+    if (!state.driving || absSpd < 2.2 || performance.now() < state.restoreGraceUntil) return false;
+
+    const sign = state.tSpeed >= 0 ? 1 : -1;
+    const fx = Math.sin(state.tHeading) * sign;
+    const fz = -Math.cos(state.tHeading) * sign;
+    const rx = Math.cos(state.tHeading);
+    const rz = Math.sin(state.tHeading);
+    const impactDir = new THREE.Vector3(fx, 0, fz);
+
+    // Bumper center (~3.8m ahead of truck center)
+    const bumpX = state.tx + fx * 3.85;
+    const bumpZ = state.tz + fz * 3.85;
+    const bumpPt = new THREE.Vector3(bumpX, state.ty + 1.5, bumpZ);
+
+    // Gather intact candidates near truck bumper
+    const near = [];
+    for (const entry of state.destructibles) {
+      if (state.demolishedIds.has(entry.id)) continue;
+      if (entry.box.distanceToPoint(bumpPt) < (blockedByWall ? 6.5 : 4.5)) {
+        near.push(entry);
+      }
+    }
+    if (!near.length) return false;
+
+    // 1. Exact dual-height bumper + cab-roof raycasts against building meshes (left, center, right)
+    const rayLen = blockedByWall ? 6.4 : 4.75;
+    const rayDir = new THREE.Vector3(fx, 0, fz);
+    const rayOrigin = new THREE.Vector3();
+    for (const yOff of [1.15, 2.45]) {
+      for (const sideOff of [0, -1.08, 1.08]) {
+        rayOrigin.set(
+          state.tx + rx * sideOff,
+          state.ty + yOff,
+          state.tz + rz * sideOff
+        );
+        state.raycaster.set(rayOrigin, rayDir);
+        state.raycaster.near = 0.15;
+        state.raycaster.far = rayLen;
+
+        for (const entry of near) {
+          if (state.demolishedIds.has(entry.id)) continue;
+          const targets = [];
+          for (const n of entry.asset.nodes) {
+            if (n && n.visible) targets.push(n);
+          }
+          if (entry.fineEntry && entry.fineEntry.active && entry.fineEntry.loaded && entry.fineEntry.loaded.visible) {
+            targets.push(entry.fineEntry.loaded);
+          }
+          if (!targets.length) continue;
+          const hits = state.raycaster.intersectObjects(targets, true);
+          if (hits.length > 0) {
+            demolishBuilding(entry, hits[0].point, impactDir, absSpd);
+            return true;
+          }
+        }
+      }
+    }
+
+    // 2. Fallback: if blocked by terrain wall right against a building's collision cushion, smash nearest building ahead!
+    if (blockedByWall) {
+      let best = null;
+      let bestDist = 3.8;
+      for (const entry of near) {
+        if (state.demolishedIds.has(entry.id)) continue;
+        const d = entry.box.distanceToPoint(bumpPt);
+        if (d < bestDist) {
+          bestDist = d;
+          best = entry;
+        }
+      }
+      if (best) {
+        demolishBuilding(best, bumpPt.clone(), impactDir, absSpd);
+        return true;
+      }
+    }
+    return false;
   }
 
   // ---- GLB Loader for Character Skins ----
@@ -421,16 +985,29 @@ function initExtras() {
   }
 
   // ---- Safe Road Placement Helper for Dayun Heavy Truck ----
-  function probeTruckGround(x, z, heading, refY, floorFn) {
+  // Traversable floor wrapper: allows driving smoothly right through demolished building ruins!
+  function truckFloor(x, z, refY, floorFn) {
     const fy = floorFn(x, z, refY);
+    if (Number.isFinite(fy)) return fy;
+    for (let i = state.demolishedZones.length - 1; i >= 0; i--) {
+      const z0 = state.demolishedZones[i];
+      if (x >= z0.minX && x <= z0.maxX && z >= z0.minZ && z <= z0.maxZ) {
+        return z0.baseY;
+      }
+    }
+    return NaN;
+  }
+
+  function probeTruckGround(x, z, heading, refY, floorFn) {
+    const fy = truckFloor(x, z, refY, floorFn);
     if (!Number.isFinite(fy)) return null;
     const fx = Math.sin(heading), fz = -Math.cos(heading);
     const rx = Math.cos(heading), rz = Math.sin(heading);
     // Sample 4 wheel-envelope corners (half-length 2.55m, half-width 1.05m)
-    const fl = floorFn(x + fx * 2.4 - rx * 1.0, z + fz * 2.4 - rz * 1.0, fy);
-    const fr = floorFn(x + fx * 2.4 + rx * 1.0, z + fz * 2.4 + rz * 1.0, fy);
-    const rl = floorFn(x - fx * 2.6 - rx * 1.0, z - fz * 2.6 - rz * 1.0, fy);
-    const rr = floorFn(x - fx * 2.6 + rx * 1.0, z - fz * 2.6 + rz * 1.0, fy);
+    const fl = truckFloor(x + fx * 2.4 - rx * 1.0, z + fz * 2.4 - rz * 1.0, fy, floorFn);
+    const fr = truckFloor(x + fx * 2.4 + rx * 1.0, z + fz * 2.4 + rz * 1.0, fy, floorFn);
+    const rl = truckFloor(x - fx * 2.6 - rx * 1.0, z - fz * 2.6 - rz * 1.0, fy, floorFn);
+    const rr = truckFloor(x - fx * 2.6 + rx * 1.0, z - fz * 2.6 + rz * 1.0, fy, floorFn);
     const okCount = [fl, fr, rl, rr].filter(Number.isFinite).length;
     if (okCount < 3) return null;
     const avgF = (Number.isFinite(fl) && Number.isFinite(fr)) ? 0.5 * (fl + fr) : (Number.isFinite(fl) ? fl : (Number.isFinite(fr) ? fr : fy));
@@ -742,16 +1319,21 @@ function initExtras() {
       state.tHeading = wrapAngle(state.tHeading - yawRate * dt);
     }
 
-    // Sub-stepped terrain & building collision check
+    // Sub-stepped terrain & building collision + demolition check!
     const dist = state.tSpeed * dt;
     let moved = false;
     if (Math.abs(dist) > 1e-4) {
+      checkTruckBuildingImpact(false);
       const steps = Math.max(1, Math.ceil(Math.abs(dist) / 0.35));
       const fx = Math.sin(state.tHeading), fz = -Math.cos(state.tHeading);
       for (let i = 0; i < steps; i++) {
         const nx = state.tx + (fx * dist) / steps;
         const nz = state.tz + (fz * dist) / steps;
-        const g = probeTruckGround(nx, nz, state.tHeading, state.ty, floor);
+        let g = probeTruckGround(nx, nz, state.tHeading, state.ty, floor);
+        if (!g && checkTruckBuildingImpact(true)) {
+          // Building just collapsed — immediately re-probe so truck smashes straight through!
+          g = probeTruckGround(nx, nz, state.tHeading, state.ty, floor);
+        }
         if (g) {
           state.tx = nx;
           state.tz = nz;
@@ -837,11 +1419,12 @@ function initExtras() {
   // ---- Per-frame Hook Called Right Before Rendering ----
   function afterStep(ctx) {
     const { dt, now, x, z, foot, yaw, pitch, vx, vz, sit, story, running, floor, camera: cam } = ctx;
+    const vfxActive = updateDemolitionVFX(dt);
 
     // Hide character / override cleanly in story or library study mode
     if (story || sit) {
       state.avatarRoot.visible = false;
-      return false;
+      return vfxActive;
     }
 
     // 1. Driving Dayun Heavy Truck
@@ -870,7 +1453,7 @@ function initExtras() {
           state.tz + Math.cos(yaw) * Math.cos(effPitch) * dist
         );
         // Keep camera cleanly above campus ground
-        const groundAtCam = floor(desiredPos.x, desiredPos.z, focusY);
+        const groundAtCam = truckFloor(desiredPos.x, desiredPos.z, focusY, floor);
         if (Number.isFinite(groundAtCam)) {
           desiredPos.y = Math.max(desiredPos.y, groundAtCam + 0.85);
         }
@@ -889,11 +1472,17 @@ function initExtras() {
           state.camTarget.lerp(desiredTarget, s);
         }
         cam.position.copy(state.camPos);
+        if (state.camShake > 0.005) {
+          const sh = state.camShake;
+          cam.position.x += (Math.random() - 0.5) * sh;
+          cam.position.y += (Math.random() - 0.5) * sh * 0.85;
+          cam.position.z += (Math.random() - 0.5) * sh;
+        }
         cam.lookAt(state.camTarget);
       }
 
-      // Keep rendering smoothly while truck is moving, coasting, or steering
-      return Math.abs(state.tSpeed) > 0.03 || Math.abs(state.tSteer) > 0.01 || now < state.hornUntil;
+      // Keep rendering smoothly while truck is moving, coasting, steering, or debris flying!
+      return vfxActive || Math.abs(state.tSpeed) > 0.03 || Math.abs(state.tSteer) > 0.01 || now < state.hornUntil;
     }
 
     // 2. Third-Person On-Foot Campus Walk
@@ -970,13 +1559,13 @@ function initExtras() {
       cam.position.copy(state.camPos);
       cam.lookAt(state.camTarget);
 
-      // Keep smooth animation loop alive while walking or camera settling
-      return state.smoothSpeed > 0.04 || state.camPos.distanceToSquared(desiredPos) > 1e-4;
+      // Keep smooth animation loop alive while walking, debris tumbling, or camera settling
+      return vfxActive || state.smoothSpeed > 0.04 || state.camPos.distanceToSquared(desiredPos) > 1e-4;
     }
 
-    // 3. First-Person Walk (hide avatar; parked Dayun truck remains visible on campus!)
+    // 3. First-Person Walk (hide avatar; parked Dayun truck & demolition debris remain visible!)
     state.avatarRoot.visible = false;
-    return false;
+    return vfxActive;
   }
 
   // ---- Build Native Frosted-Glass UI Inside #walkUI ----
@@ -1003,7 +1592,8 @@ function initExtras() {
       .ex-btn.gold:hover{background:#ffe2a6}
       .ex-note{font-size:11px;color:#b8ccc8;margin-top:9px;line-height:1.45}
 
-      #exDriveHUD{position:absolute;left:50%;bottom:calc(var(--safeBottom) + 64px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 12px 8px 16px;border-radius:18px;pointer-events:auto;z-index:7;white-space:nowrap}
+      #exDriveHUD{position:absolute;left:50%;bottom:calc(var(--safeBottom) + 12px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 12px 8px 16px;border-radius:18px;pointer-events:auto;z-index:7;white-space:nowrap}
+      body.ex-driving #walkTip{bottom:calc(var(--safeBottom) + 76px);z-index:9}
       #exDriveHUD .ex-spd{display:flex;align-items:baseline;gap:4px;padding-right:10px;border-right:1px solid #ffffff2b;font-variant-numeric:tabular-nums}
       #exDriveHUD .ex-spd strong{font-size:24px;line-height:1;color:var(--gold);min-width:34px;text-align:right}
       #exDriveHUD .ex-spd span{font-size:11px;color:#c7dad6}
@@ -1086,7 +1676,10 @@ function initExtras() {
         <button type="button" class="ex-btn" id="exModeBtn">第三人称</button>
         <button type="button" class="ex-btn gold" id="exSummonBtn">召唤大运</button>
       </div>
-      <p class="ex-note">按 <kbd>C</kbd> 切换一/三人称 · 滚轮缩放视角 · 按 <kbd>F</kbd> 上下大运重卡 · <kbd>G</kbd> 汽笛喇叭 · <kbd>L</kbd> 大灯</p>
+      <div class="ex-row" style="grid-template-columns:1fr">
+        <button type="button" class="ex-btn" id="exRestoreDrawerBtn">复原被撞毁的建筑 (R)</button>
+      </div>
+      <p class="ex-note">开大运撞击教学楼/宿舍/校门可直接拆毁！按 <kbd>R</kbd> 一键复原 · <kbd>C</kbd> 换视角 · <kbd>F</kbd> 上下车 · <kbd>G</kbd> 汽笛 · <kbd>L</kbd> 大灯</p>
     `;
     walkUI.appendChild(drawer);
 
@@ -1108,6 +1701,7 @@ function initExtras() {
       syncUI();
       summonTruck(false);
     };
+    drawer.querySelector("#exRestoreDrawerBtn").onclick = () => restoreAllBuildings();
 
     // 5. Dayun Heavy Truck Driving HUD
     const hud = document.createElement("div");
@@ -1117,9 +1711,11 @@ function initExtras() {
     hud.innerHTML = `
       <div class="ex-spd"><strong id="exSpdNum">0</strong><span>km/h</span></div>
       <span class="ex-gear" id="exGear">P</span>
+      <span class="ex-gear" id="exDemoBadge" hidden style="background:#8f2e22;color:#ffe7be">已拆 0</span>
       <button type="button" id="exHornBtn" title="大运汽笛 (G)">喇叭</button>
       <button type="button" id="exLightBtn" title="远光大灯 (L)">大灯</button>
       <button type="button" id="exCamBtn" title="切换车内/车外视角 (C)">车外</button>
+      <button type="button" id="exRestoreBtn" hidden title="一键复原被拆建筑 (R)">复原</button>
       <button type="button" class="ex-exit" id="exExitBtn" title="下车 (F)">下车</button>
     `;
     walkUI.appendChild(hud);
@@ -1127,6 +1723,7 @@ function initExtras() {
     hud.querySelector("#exHornBtn").onclick = () => playDayunHorn();
     hud.querySelector("#exLightBtn").onclick = () => setTruckLights(!state.lightsOn);
     hud.querySelector("#exCamBtn").onclick = () => toggleThirdPerson();
+    hud.querySelector("#exRestoreBtn").onclick = () => restoreAllBuildings();
     hud.querySelector("#exExitBtn").onclick = () => exitTruck();
 
     // Mouse wheel zoom in 3P walk / truck mode!
@@ -1213,11 +1810,24 @@ function initExtras() {
     }
     if (lightBtn) lightBtn.classList.toggle("ex-on", state.lightsOn);
     if (camBtn) camBtn.textContent = state.truckCockpitView ? "驾驶舱" : "追尾视角";
+    const demoCount = state.demolishedZones.length;
+    const demoBadge = document.getElementById("exDemoBadge");
+    const restoreBtn = document.getElementById("exRestoreBtn");
+    const restoreDrawerBtn = document.getElementById("exRestoreDrawerBtn");
+    if (demoBadge) {
+      demoBadge.hidden = demoCount === 0;
+      demoBadge.textContent = `已拆 ${demoCount}`;
+    }
+    if (restoreBtn) restoreBtn.hidden = demoCount === 0;
+    if (restoreDrawerBtn) {
+      restoreDrawerBtn.textContent = demoCount > 0 ? `一键复原建筑（已拆 ${demoCount} 栋）` : "复原被撞毁的建筑 (R)";
+    }
   }
 
   // ---- Register Global Bridge Callbacks for walk-7727ab04059a.js ----
   window.__quyuanExtras = {
     isDriving: () => state.driving,
+    isDemolished: id => state.demolishedIds.has(id),
     tickDrive,
     afterStep,
     onWalkEnter() {
@@ -1291,6 +1901,11 @@ function initExtras() {
         setTruckLights(!state.lightsOn);
         return true;
       }
+      if (!e.repeat && e.code === "KeyR" && (state.demolishedZones.length > 0 || state.driving)) {
+        e.preventDefault();
+        restoreAllBuildings();
+        return true;
+      }
       // In driving mode, Space is handbrake (add to activeKeys, do NOT trigger auto-walk!)
       if (state.driving && e.code === "Space") {
         e.preventDefault();
@@ -1308,6 +1923,7 @@ function initExtras() {
     exitTruck,
     playDayunHorn,
     setTruckLights,
+    restoreAllBuildings,
     getState: () => ({
       skinId: state.skinId,
       thirdPerson: state.thirdPerson,
@@ -1316,6 +1932,9 @@ function initExtras() {
       truckLoaded: state.truckLoaded,
       speedKmh: Math.round(Math.abs(state.tSpeed) * 3.6),
       lightsOn: state.lightsOn,
+      demolishedCount: state.demolishedZones.length,
+      demolishedIds: [...state.demolishedIds],
+      destructibleCount: state.destructibles.length,
       skins: SKINS.map(s => s.id),
     }),
   };
