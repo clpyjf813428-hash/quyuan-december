@@ -68,7 +68,7 @@
 - **Blender** 下载 `quyuan-3.1-blender.zip`，打开 `QFNU-Rizhao-v3.1.blend`。用 5.3.1 保存。到时间轴第 23 帧，按小键盘 0 进入相机视角。第 24 帧看反方向，第 27、28 帧看艺术馆门口和采光格栅。31 帧对应 31 个静态机位。编辑前另存副本。
 - **全校场景** 下载 `quyuan-3.1-campus.zip`，选 `QFNU-Rizhao-v3.1.glb`。它包含贴图和 154 个根分组。先用一个能导入 glTF 的编辑器打开，检查单位和朝向。
 - **单体或局部场景** 下载 `quyuan-3.1-models.zip`，打开「实拍修订.html」看 13 个机位。从 `models/` 的 14 份文件里选。单体已带旋转，只加 `placements.json` 中对应软件的平移量。D 楼和阳光会场分成 `d.glb` 与 `sun-court.glb`。不要把单体和总图里同一栋楼叠在一起。
-- **游戏用途** 建议先导入一栋测试材质和碰撞。网页能走通不代表导入其他引擎后自动带有角色控制器。[Java 1.20.1 存档](https://clpyjf813428-hash.github.io/quyuan-december/assets/Quyuan-Rizhao-Java-1.20.1.zip) 为独立旧版，解压后把含 `level.dat` 的目录放进 `saves`。此前做过数据检查，未在游戏内完整走查。这里没有直接可玩的 CS2 或求生之路 2 关卡。
+- **游戏用途** 建议先导入一栋测试材质和碰撞。网页能走通不代表导入其他引擎后自动带有角色控制器。Minecraft 现提供 [MC 63.5 PCL2 写实光影整合包（55.07 MiB）](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/quyuan-pcl2-modpack-63.5.zip) 与 [仅 63.5 存档（27.15 MiB）](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/quyuan-java-1.20.1-63.5.zip)（解压后把 `Quyuan-Rizhao-635B` 放入 `saves` 目录）；《求生之路 2》合作战役《曲园 · 闭馆铃》已上线 [Steam 创意工坊 v1.2.2](https://steamcommunity.com/sharedfiles/filedetails/?id=3860857579)，亦可从 [GitHub Releases 1.1.0 离线分卷](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261221.1) 或[网站下载页](../play/)获取。
 
 ## 四、把本次修订在自己的电脑上重跑一遍
 

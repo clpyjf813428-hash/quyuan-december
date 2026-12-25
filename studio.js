@@ -6,7 +6,7 @@ const pad=n=>String(n).padStart(2,'0'), imgURL=(s,size='')=>'assets/'+s+size+'.w
 const svg=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>'
 let toastTimer, selected, photo=0
 function toast(t){clearTimeout(toastTimer);$('#toast').textContent=t;$('#toast').classList.add('active');toastTimer=setTimeout(()=>$('#toast').classList.remove('active'),2800)}
-const panels=new Set(['#notes','#blocks','#guide','#help','#credits','#gallery'])
+const panels=new Set(['#notes','#blocks','#bell','#guide','#help','#credits','#gallery'])
 function openBox(selector){
  const box=$(selector)
  if(!box.open)box.showModal()

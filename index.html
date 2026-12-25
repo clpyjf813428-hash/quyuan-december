@@ -46,7 +46,7 @@
    <a href="#guide"><svg aria-hidden="true"><use href="#map"/></svg><span>校园导览</span></a>
    <a href="#gallery"><svg aria-hidden="true"><use href="#album"/></svg><span>建筑图集</span></a>
    <a href="#help"><svg aria-hidden="true"><use href="#helpIcon"/></svg><span>玩法说明</span></a>
-   <a class="download" href="play/"><svg aria-hidden="true"><use href="#downloadIcon"/></svg><span>下载</span></a>
+   <a class="download" href="play/" title="MC 63.5 整合包、求生之路 2 闭馆铃与离线包下载"><svg aria-hidden="true"><use href="#downloadIcon"/></svg><span>下载</span></a>
   </nav>
  </header>
  <main id="modes">
@@ -86,6 +86,8 @@
    <a href="#home" aria-label="芝麻冰 · 回到顶部"><b>芝麻冰</b></a><span>曲阜师范大学 · 日照校区</span>
   </div>
   <nav aria-label="作品">
+   <a href="#blocks">MC 下载</a>
+   <a href="#bell">求生之路 2</a>
    <a href="#notes">创作手记</a>
    <a href="#credits">制作与来源</a>
    <button id="copyBtn" type="button"><svg aria-hidden="true"><use href="#copy"/></svg>复制链接</button>
@@ -102,6 +104,8 @@
   <a href="lite/">单栋看楼</a>
   <a href="walk/#central">完整场景</a>
   <a href="campus/">全校漫游</a>
+  <a href="#blocks">MC 63.5 整合包下载</a>
+  <a href="#bell">求生之路 2 闭馆铃下载</a>
  </div>
  <h3>地点直达</h3>
  <div class="links">
@@ -133,7 +137,7 @@
  <p>想换皮肤，选「第三人称」。想开车，选「开大运」。</p>
  <h3>雪球派对</h3>
  <p>拖动瞄准，按住 F 或屏幕上的「扫射」连发。想慢慢瞄，选「雪球单发」。按 R 或点「复原」恢复场景。</p>
- <div class="links"><a href="#guide">校园导览</a><a href="#blocks">方块校园与地图下载</a><a href="play/">闭馆铃与离线下载</a></div>
+ <div class="links"><a href="#guide">校园导览</a><a href="#blocks">MC 63.5 地图下载</a><a href="#bell">求生之路 2 闭馆铃下载</a><a href="play/">完整下载页</a></div>
 </dialog>
 <dialog id="gallery" aria-labelledby="galleryTitle">
  <button class="close" type="button" aria-label="关闭"><svg aria-hidden="true"><use href="#close"/></svg></button><h2 id="galleryTitle">建筑图集</h2>
@@ -151,7 +155,14 @@
  <a class="cta ink" href="https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/quyuan-pcl2-modpack-63.5.zip"><svg><use href="#downloadIcon"/></svg>下载 PCL2 整合包 · 55.07 MiB</a>
  <p>推荐将完整 ZIP 拖入 PCL2 安装。内含存档、光影、材质及第三方许可。</p>
  <p><a href="https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/quyuan-java-1.20.1-63.5.zip">仅下载 63.5 存档 · 27.15 MiB</a>　解压后把 <code>Quyuan-Rizhao-635B</code> 放入实例的 <code>saves</code> 目录，保留已有存档。进入世界后输入 <code>/function quyuan:tour</code> 导览。</p>
- <p><a href="play/#mc">材质与 63.4 回退</a>　·　<a href="https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/SHA256SUMS.txt">SHA-256 校验表</a></p>
+ <p><a href="https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/quyuan-pbr-resources-63.5.zip">单独取 labPBR 材质 · 15.53 MiB</a>　·　<a href="https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261221.1/quyuan-java-1.20.1-63.4.zip">回退 63.4 存档</a>　·　<a href="https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/SHA256SUMS.txt">SHA-256 校验表</a></p>
+</dialog>
+<dialog id="bell" class="surface textBox" aria-labelledby="bellTitle">
+ <button type="button" aria-label="关闭" class="close"><svg><use href="#close"/></svg></button>
+ <h2 id="bellTitle">求生之路 2 · 闭馆铃 1.2.2</h2><div class="links"><a href="play/#l4d2">完整下载说明</a><a href="https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261222.1" target="_blank" rel="noopener noreferrer">GitHub 发布页</a></div><p>Left 4 Dead 2 五章合作战役（图书馆五楼 → 西操体测 → 西门末班校车），内置「曲师大校徽 · 击退 100」近战武器。</p>
+ <a class="cta ink" href="https://steamcommunity.com/sharedfiles/filedetails/?id=3860857579" target="_blank" rel="noopener noreferrer"><svg><use href="#downloadIcon"/></svg>Steam 创意工坊 · 五合一单包 ↗</a>
+ <p><a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3860439516" target="_blank" rel="noopener noreferrer">Steam 五分包入口 ↗</a>　（单包与五分包二选一，切勿同时启用）</p>
+ <p><a href="https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261221.1" target="_blank" rel="noopener noreferrer">GitHub 离线分卷下载（1.1.0 六章）</a>　·　控制台开图：<code>map qy63b1_library coop</code></p>
 </dialog>
 <dialog id="trip" class="surface textBox" aria-labelledby="tripTitle">
  <button type="button" aria-label="关闭" class="close"><svg><use href="#close"/></svg></button>

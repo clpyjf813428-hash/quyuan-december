@@ -2,7 +2,7 @@
 
 **曲阜师范大学日照校区 · 芝麻冰的个人三维复原**　[初版预览 vol0.00001](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/vol0.00001-license.1)
 
-**[MC 63.5 写实光影整合包](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261222.1) · [闭馆铃 v1.2.2（Steam 工坊）](https://steamcommunity.com/sharedfiles/filedetails/?id=3860857579) · [雪球派对](https://clpyjf813428-hash.github.io/quyuan-december/snow/) · [西操与下载](https://clpyjf813428-hash.github.io/quyuan-december/play/)**
+**[MC 63.5 写实光影整合包（GitHub 直链）](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/quyuan-pcl2-modpack-63.5.zip) · [求生之路 2《闭馆铃》v1.2.2（Steam 工坊）](https://steamcommunity.com/sharedfiles/filedetails/?id=3860857579) · [《闭馆铃》GitHub 离线分卷](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261221.1) · [雪球派对](https://clpyjf813428-hash.github.io/quyuan-december/snow/) · [西操与下载页](https://clpyjf813428-hash.github.io/quyuan-december/play/)**
 
 12 月 22 日更新发布 **MC Java 1.20.1 方块校园 63.5 Blender 写实光影版**（完整保留 63.4 原件；新增自制 labPBR 1.3 写实材质、Continuity 无缝幕墙玻璃、图书馆 1F–5F 连续顶棚光照修复，以及拖入即用的 PCL2 整合包，配置说明见 [workflow/mc635](workflow/mc635/README.md)），同步将《求生之路 2》合作战役《曲园 · 闭馆铃》升级至 **v1.2.2 五章版**（新增「曲师大校徽 · 击退 100」近战武器，[VScript 源码](workflow/bell/cb63_crest_kb.nut) 开源，支持 [Steam 创意工坊五合一单包](https://steamcommunity.com/sharedfiles/filedetails/?id=3860857579) 与 [五分包入口](https://steamcommunity.com/sharedfiles/filedetails/?id=3860439516) 一键订阅）。
 
@@ -40,7 +40,8 @@
 | 想离线漫步 | [离线包](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001-license.1/quyuan-3.1-offline.zip) · 约 104 MB |
 | 从 V3 基础场景重建 3.1 | [源码和输入包](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001-license.1/quyuan-3.1-rebuild.zip) · [查看源码](workflow/) |
 | 下载带「芝麻冰」署名的竖屏成片 | [1080 × 1920 MP4](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/vol0.00001/quyuan-december-zhimabing.mp4) |
-| 玩方块地图 | [Java 1.20.1 存档](https://clpyjf813428-hash.github.io/quyuan-december/assets/Quyuan-Rizhao-Java-1.20.1.zip) |
+| 玩 Minecraft 方块校园（63.5 写实光影版） | [PCL2 整合包（55.07 MiB）](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/quyuan-pcl2-modpack-63.5.zip) · [仅 63.5 存档（27.15 MiB）](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/quyuan-java-1.20.1-63.5.zip) · [labPBR 材质（15.53 MiB）](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/quyuan-pbr-resources-63.5.zip) · [63.4 回退存档](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261221.1/quyuan-java-1.20.1-63.4.zip) · [SHA-256 校验](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/SHA256SUMS.txt) |
+| 玩《求生之路 2》合作战役《闭馆铃》 | [Steam 工坊 v1.2.2 五合一单包](https://steamcommunity.com/sharedfiles/filedetails/?id=3860857579) · [Steam 五分包入口](https://steamcommunity.com/sharedfiles/filedetails/?id=3860439516) · [GitHub 1.1.0 六章离线分卷](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261221.1) · [网页下载说明](https://clpyjf813428-hash.github.io/quyuan-december/play/#l4d2) |
 
 ## 一次改动，怎样交接
 
