@@ -630,9 +630,15 @@ footer a:hover{text-decoration:underline}
 
 }
 
-@media(max-height:420px){
+@media(max-width:740px) and (max-height:740px){
 
-  #walkUI #journey{bottom:96px;right:75px}
+  #walkTools{grid-template-columns:repeat(2,46px);max-width:102px;gap:5px;top:calc(var(--safeTop) + 64px)}
+
+  #walkTools button.glass{min-width:46px;width:46px;min-height:44px;font-size:11px;gap:2px;padding:4px 0;border-radius:13px}
+
+}
+
+@media(max-height:420px){
 
   #walkUI #walkTip{display:none}
 
@@ -650,13 +656,17 @@ footer a:hover{text-decoration:underline}
 
 #walkTools button.glass:focus-visible{outline:3px solid #ffe099;outline-offset:3px}
 
-@media(max-height:388px){
+@media(max-height:500px){
 
- #walkTools{grid-template-columns:42px 42px;top:calc(var(--safeTop) + 54px)}
+ #walkTools{grid-template-columns:repeat(2,40px);max-width:90px;gap:4px;top:calc(var(--safeTop) + 54px);right:max(12px,env(safe-area-inset-right))}
 
- #walkUI #journey{right:max(115px,env(safe-area-inset-right));bottom:86px}
+ #walkTools button.glass{width:40px;min-width:40px;min-height:36px;padding:0;border-radius:12px}
 
- #walkUI .walk-dock{right:111px;bottom:28px}
+ #walkTools button span{display:none}
+
+ #walkUI #journey{right:max(108px,calc(env(safe-area-inset-right) + 104px));bottom:84px}
+
+ #walkUI .walk-dock{right:max(108px,calc(env(safe-area-inset-right) + 104px));bottom:26px}
 
 }
 
@@ -1070,7 +1080,7 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 
     if (location.protocol === 'file:') loadFailed('请先启动本地服务，再从浏览器访问 /viewer/。');
 
-    else import('./walk-7727ab04059a.js?edition=7727ab04059a&ex=3').catch(e => {
+    else import('./walk-7727ab04059a.js?edition=7727ab04059a&ex=4').catch(e => {
 
       console.error(e);
 
@@ -1082,8 +1092,9 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 
 <div class="back-index"><a href="../">首页</a><a id="district" href="../winter/#central">单栋漫游</a></div>
 <style>.back-index{position:fixed;top:calc(13px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);border:1px solid #fff6;border-radius:23px;display:flex;background:#16262fbc;backdrop-filter:blur(14px);align-items:center;z-index:5;overflow:hidden}.back-index a{font:14px/1 "Microsoft YaHei",sans-serif;color:white;padding:12px 14px;text-decoration:none;white-space:nowrap}.back-index a+a{border-left:1px solid #fff4;background:#fff1}.back-index a:hover{background:#fff3}body:has(.no-hud) .back-index{display:none}
-@media(max-width:830px){.back-index{top:calc(71px + env(safe-area-inset-top));left:53%}.back-index a{font-size:13px;padding:11px 12px}}@media(max-width:355px){.back-index{left:54%}.back-index a{padding:10px 8px}}
-@media(max-height:480px) and (min-width:530px){.back-index{top:calc(14px + env(safe-area-inset-top));left:54%}}
+@media(max-width:830px){.back-index{top:calc(71px + env(safe-area-inset-top));left:50%}.back-index a{font-size:13px;padding:11px 12px}}@media(max-width:355px){.back-index{left:50%}.back-index a{padding:10px 8px}}
+@media(max-width:720px){body:has(#stage:not(.walking)) .back-index{top:calc(122px + env(safe-area-inset-top));left:var(--gap);transform:none}body:has(#stage:not(.walking) #menu:not([hidden])) .back-index{display:none}}
+@media(max-height:480px) and (min-width:620px){.back-index,body:has(#stage:not(.walking)) .back-index{top:calc(14px + env(safe-area-inset-top));left:54%;transform:translateX(-50%)}}
 </style>
 <script>document.getElementById('district').onclick=function(){this.href='../winter/?v=361'+(window.quyuanRunning?'&run=1':'')+'#'+(this.dataset.building||'central')}</script>
 </body></html>

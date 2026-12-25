@@ -38,6 +38,7 @@ function initExtras() {
 
   const { scene, camera, renderer, canvas, walk, invalidate, THREE } = host;
   const loader = host.THREE.gltfLoader || new THREE.GLTFLoader();
+  const Matrix4Ctor = THREE.Matrix4 || new THREE.Group().matrix.constructor;
 
   // ---- URL params & saved preferences ----
   const qs = new URLSearchParams(location.search);
@@ -181,7 +182,7 @@ function initExtras() {
       box.getSize(size);
       box.getCenter(center);
       if (size.y < 0.8) continue; // skip completely flat decals
-      const fineEntry = fineList.find(fb => fb.id === asset.id || (fb.id === "no1" && asset.id === "hotel")) || null;
+      const fineEntry = fineList.find(fb => fb.id === asset.id) || null;
       const entry = {
         id: asset.id,
         name: asset.name || asset.id,
@@ -345,13 +346,22 @@ function initExtras() {
 
   // ---- Demolish a Campus Building & Spawn 3D Rubble + Billowing Dust ----
   function snapshotNodes(objs) {
-    return objs.filter(Boolean).map(o => ({
-      obj: o,
-      pos: o.position.clone(),
-      quat: o.quaternion.clone(),
-      scale: o.scale.clone(),
-      vis: o.visible,
-    }));
+    return objs.filter(Boolean).map(o => {
+      o.updateWorldMatrix(true, false);
+      const origWorld = o.matrixWorld.clone();
+      const parentInv = o.parent
+        ? o.parent.matrixWorld.clone().invert()
+        : new Matrix4Ctor();
+      return {
+        obj: o,
+        pos: o.position.clone(),
+        quat: o.quaternion.clone(),
+        scale: o.scale.clone(),
+        vis: o.visible,
+        origWorld,
+        parentInv,
+      };
+    });
   }
 
   function spawnDebrisAndDust(entry, hitPt, impactDir, impactSpeed) {
@@ -445,9 +455,6 @@ function initExtras() {
   function demolishBuilding(entry, hitPt, impactDir, impactSpeed) {
     if (!entry || state.demolishedIds.has(entry.id)) return;
     state.demolishedIds.add(entry.id);
-    if (entry.fineEntry && entry.fineEntry.id !== entry.id) {
-      state.demolishedIds.add(entry.fineEntry.id);
-    }
 
     // Unlock footprint immediately so the Dayun truck plows cleanly through the ruins!
     const baseY = clamp(state.ty, -2.5, 6.0);
@@ -464,17 +471,28 @@ function initExtras() {
     if (!entry.savedNodes) {
       entry.savedNodes = snapshotNodes(entry.asset.nodes);
     }
-    const collapseList = [...entry.savedNodes];
-    if (entry.fineEntry) {
-      entry.fineEntry.active = false;
-      if (entry.fineEntry.loaded) {
-        if (!entry.savedFine) entry.savedFine = snapshotNodes([entry.fineEntry.loaded]);
-        collapseList.push(...entry.savedFine);
+    let collapseList;
+    if (entry.fineEntry && entry.fineEntry.active && entry.fineEntry.loaded) {
+      // Fine detail is currently visible: animate fine model collapsing, keep coarse shell/nodes hidden
+      if (!entry.savedFine) {
+        entry.savedFine = snapshotNodes([entry.fineEntry.loaded]);
       }
-      if (entry.fineEntry.shell && !entry.asset.nodes.includes(entry.fineEntry.shell)) {
-        const sSnap = snapshotNodes([entry.fineEntry.shell]);
-        entry.savedFine = (entry.savedFine || []).concat(sSnap);
-        collapseList.push(...sSnap);
+      collapseList = [...entry.savedFine];
+      entry.fineEntry.active = false;
+      host.resetFineMask?.(entry.fineEntry.id);
+      if (entry.fineEntry.shell) entry.fineEntry.shell.visible = false;
+      for (const s of entry.savedNodes) {
+        if (s.obj) s.obj.visible = false;
+      }
+    } else {
+      // Coarse building is visible: animate ONLY asset.nodes (never double-transform parent shell + child meshes!)
+      collapseList = [...entry.savedNodes];
+      if (entry.fineEntry) {
+        entry.fineEntry.active = false;
+        host.resetFineMask?.(entry.fineEntry.id);
+        if (entry.fineEntry.loaded) {
+          entry.fineEntry.loaded.visible = false;
+        }
       }
     }
 
@@ -511,29 +529,59 @@ function initExtras() {
 
   function restoreAllBuildings() {
     const count = state.demolishedZones.length;
-    if (count === 0 && state.debris.length === 0) {
+    if (count === 0 && state.debris.length === 0 && state.demolishedIds.size === 0) {
       showTip("校园建筑完好无损，开大运去撞撞看！", 1800);
       return;
     }
-    // Restore every saved node transform & visibility cleanly
+    const restoredZones = state.demolishedZones.slice();
+
+    // Restore every saved node transform & visibility cleanly (including matrixAutoUpdate === false meshes!)
     for (const entry of state.destructibles) {
+      const wasDemolished = state.demolishedIds.has(entry.id) || !!entry.savedNodes || !!entry.savedFine;
       if (entry.savedNodes) {
         for (const s of entry.savedNodes) {
+          if (!s.obj) continue;
           s.obj.position.copy(s.pos);
           s.obj.quaternion.copy(s.quat);
           s.obj.scale.copy(s.scale);
-          s.obj.visible = s.vis;
+          s.obj.visible = true;
+          s.obj.updateMatrix();
+          s.obj.updateMatrixWorld(true);
         }
         entry.savedNodes = null;
       }
       if (entry.savedFine) {
         for (const s of entry.savedFine) {
+          if (!s.obj || !s.obj.parent) continue;
           s.obj.position.copy(s.pos);
           s.obj.quaternion.copy(s.quat);
           s.obj.scale.copy(s.scale);
-          s.obj.visible = s.vis;
+          s.obj.visible = false;
+          s.obj.updateMatrix();
+          s.obj.updateMatrixWorld(true);
         }
         entry.savedFine = null;
+      }
+      if (wasDemolished && entry.fineEntry) {
+        // Ensure coarse shell is visible & fine LOD state cleanly reset even if ?fine=1 LRU yu() freed loaded
+        entry.fineEntry.active = false;
+        host.resetFineMask?.(entry.fineEntry.id);
+        if (entry.fineEntry.shell) {
+          entry.fineEntry.shell.visible = true;
+          entry.fineEntry.shell.updateMatrix();
+          entry.fineEntry.shell.updateMatrixWorld(true);
+        }
+        if (entry.fineEntry.loaded && entry.fineEntry.loaded.parent) {
+          entry.fineEntry.loaded.visible = false;
+        }
+        if (entry.id === "no1") {
+          const hotelShell = scene.getObjectByName("hotel");
+          if (hotelShell) {
+            hotelShell.visible = true;
+            hotelShell.updateMatrix();
+            hotelShell.updateMatrixWorld(true);
+          }
+        }
       }
     }
     state.collapsing.length = 0;
@@ -552,26 +600,35 @@ function initExtras() {
     state.tSpeed = 0;
     state.restoreGraceUntil = performance.now() + 1400;
 
-    // If truck or player is currently inside a restored building footprint, safely relocate onto nearest open road!
-    if (state.truckSpawned && !Number.isFinite(walk.floor(state.tx, state.tz, state.ty))) {
-      const safe = findNearbyRoadSpot(state.tx, state.tz, state.ty, state.tHeading, walk.floor);
-      if (Number.isFinite(walk.floor(safe.x, safe.z, safe.y))) {
+    // Relocate truck (BOTH parked and currently driven!) if it sits inside any restored building footprint
+    if (state.truckSpawned) {
+      const truckBuried =
+        isInsideZones(state.tx, state.tz, restoredZones, 1.5) ||
+        !probeTruckGround(state.tx, state.tz, state.tHeading, state.ty, walk.floor);
+      if (truckBuried) {
+        const safe = findSafeTruckSpotOutsideZones(state.tx, state.tz, state.ty, state.tHeading, restoredZones);
         state.tx = safe.x;
         state.tz = safe.z;
         state.ty = safe.y;
+        state.tHeading = safe.heading;
         state.tPitch = safe.pitch;
         state.tRoll = safe.roll;
         syncTruckTransform();
         if (state.driving) {
           walk.setPose(state.tx, state.tz, state.ty, state.tHeading, -0.17);
         }
-      } else if (state.driving) {
-        // Deep inside a large building: safely reset to Riyue Plaza open avenue
-        const fallbackY = walk.floor(-186, 6, 0.15);
-        state.tx = -186; state.tz = 6; state.ty = Number.isFinite(fallbackY) ? fallbackY : 0.15;
-        state.tHeading = 0; state.tPitch = 0; state.tRoll = 0;
-        syncTruckTransform();
-        walk.setPose(state.tx, state.tz, state.ty, state.tHeading, -0.17);
+      }
+    }
+
+    // Relocate walking player if standing inside any restored building footprint
+    if (!state.driving && walk.active) {
+      const [px, pz, py, pyaw, ppitch] = walk.view;
+      const playerBuried =
+        isInsideZones(px, pz, restoredZones, 0.3) ||
+        !Number.isFinite(walk.floor(px, pz, py));
+      if (playerBuried) {
+        const safeP = findNearestWalkableSpot(px, pz, py, restoredZones);
+        walk.setPose(safeP.x, safeP.z, safeP.y, pyaw, ppitch);
       }
     }
 
@@ -581,14 +638,19 @@ function initExtras() {
     invalidate();
   }
 
+  const _vfxDemoMat = new Matrix4Ctor();
+  const _vfxLocalMat = new Matrix4Ctor();
+  const _vfxQuat = new THREE.Quaternion();
+  const _vfxPivotRot = new THREE.Vector3();
+  const _vfxTrans = new THREE.Vector3();
+  const _vfxShove = new THREE.Vector3();
+
   function updateDemolitionVFX(dt) {
     let active = false;
 
-    // 1. Animate collapsing buildings around their own world base pivot
+    // 1. Animate collapsing buildings around their world base pivot (converted into each mesh's parent local space)
     if (state.collapsing.length) {
       active = true;
-      const q = new THREE.Quaternion();
-      const offset = new THREE.Vector3();
       for (let i = state.collapsing.length - 1; i >= 0; i--) {
         const c = state.collapsing[i];
         c.age += dt;
@@ -599,21 +661,28 @@ function initExtras() {
         const tremor = (1 - t) * 0.24 * Math.sin(c.age * 54);
         const shoveX = c.dirX * (2.2 * ease) + c.tiltAxis.x * tremor;
         const shoveZ = c.dirZ * (2.2 * ease) + c.tiltAxis.z * tremor;
-        q.setFromAxisAngle(c.tiltAxis, tiltAngle);
+        _vfxQuat.setFromAxisAngle(c.tiltAxis, tiltAngle);
+        _vfxShove.set(shoveX, sinkY, shoveZ);
+        _vfxDemoMat.makeRotationFromQuaternion(_vfxQuat);
+        _vfxPivotRot.copy(c.pivot).applyQuaternion(_vfxQuat);
+        _vfxTrans.copy(c.pivot).add(_vfxShove).sub(_vfxPivotRot);
+        _vfxDemoMat.setPosition(_vfxTrans);
 
         for (const s of c.nodes) {
+          if (!s.obj || !s.obj.parent) continue;
           if (t >= 1) {
             s.obj.visible = false;
           } else {
-            offset.copy(s.pos).sub(c.pivot).applyQuaternion(q);
-            s.obj.position.copy(c.pivot).add(offset);
-            s.obj.position.x += shoveX;
-            s.obj.position.y += sinkY;
-            s.obj.position.z += shoveZ;
-            s.obj.quaternion.copy(q).multiply(s.quat);
+            _vfxLocalMat.copy(s.parentInv).multiply(_vfxDemoMat).multiply(s.origWorld);
+            _vfxLocalMat.decompose(s.obj.position, s.obj.quaternion, s.obj.scale);
+            s.obj.updateMatrix();
+            s.obj.updateMatrixWorld(true);
           }
         }
         if (t >= 1) {
+          if (c.entry.fineEntry && c.entry.fineEntry.shell) {
+            c.entry.fineEntry.shell.visible = false;
+          }
           state.collapsing.splice(i, 1);
           renderer.shadowMap.needsUpdate = true;
         }
@@ -680,33 +749,42 @@ function initExtras() {
   }
 
   // Check if Dayun Heavy Truck bumper impacts any intact campus building!
-  function checkTruckBuildingImpact(blockedByWall = false) {
-    const absSpd = Math.abs(state.tSpeed);
+  // Raycasts ONLY against lightweight coarse entry.asset.nodes (never 1.24M-tri fineEntry.loaded).
+  function checkTruckBuildingImpact(blockedByWall = false, speedOverride = null) {
+    const effSpeed = speedOverride !== null ? speedOverride : state.tSpeed;
+    const absSpd = Math.abs(effSpeed);
     if (!state.driving || absSpd < 2.2 || performance.now() < state.restoreGraceUntil) return false;
 
-    const sign = state.tSpeed >= 0 ? 1 : -1;
+    const sign = effSpeed >= 0 ? 1 : -1;
     const fx = Math.sin(state.tHeading) * sign;
     const fz = -Math.cos(state.tHeading) * sign;
     const rx = Math.cos(state.tHeading);
     const rz = Math.sin(state.tHeading);
     const impactDir = new THREE.Vector3(fx, 0, fz);
 
-    // Bumper center (~3.8m ahead of truck center)
+    // Bumper center (~3.85m ahead of truck center)
     const bumpX = state.tx + fx * 3.85;
     const bumpZ = state.tz + fz * 3.85;
     const bumpPt = new THREE.Vector3(bumpX, state.ty + 1.5, bumpZ);
 
-    // Gather intact candidates near truck bumper
+    // Gather intact candidates near truck bumper along with coarse proxy nodes
     const near = [];
     for (const entry of state.destructibles) {
       if (state.demolishedIds.has(entry.id)) continue;
       if (entry.box.distanceToPoint(bumpPt) < (blockedByWall ? 6.5 : 4.5)) {
-        near.push(entry);
+        const targets = [];
+        if (entry.asset.visible !== false) {
+          const fineActive = !!(entry.fineEntry && entry.fineEntry.active);
+          for (const n of entry.asset.nodes) {
+            if (n && (n.visible || fineActive)) targets.push(n);
+          }
+        }
+        near.push({ entry, targets });
       }
     }
     if (!near.length) return false;
 
-    // 1. Exact dual-height bumper + cab-roof raycasts against building meshes (left, center, right)
+    // 1. Exact dual-height bumper + cab-roof raycasts against coarse building meshes (left, center, right)
     const rayLen = blockedByWall ? 6.4 : 4.75;
     const rayDir = new THREE.Vector3(fx, 0, fz);
     const rayOrigin = new THREE.Vector3();
@@ -721,17 +799,10 @@ function initExtras() {
         state.raycaster.near = 0.15;
         state.raycaster.far = rayLen;
 
-        for (const entry of near) {
-          if (state.demolishedIds.has(entry.id)) continue;
-          const targets = [];
-          for (const n of entry.asset.nodes) {
-            if (n && n.visible) targets.push(n);
-          }
-          if (entry.fineEntry && entry.fineEntry.active && entry.fineEntry.loaded && entry.fineEntry.loaded.visible) {
-            targets.push(entry.fineEntry.loaded);
-          }
-          if (!targets.length) continue;
-          const hits = state.raycaster.intersectObjects(targets, true);
+        for (const { entry, targets } of near) {
+          if (!targets.length || state.demolishedIds.has(entry.id)) continue;
+          if (!state.raycaster.ray.intersectsBox(entry.box)) continue;
+          const hits = state.raycaster.intersectObjects(targets, false);
           if (hits.length > 0) {
             demolishBuilding(entry, hits[0].point, impactDir, absSpd);
             return true;
@@ -744,7 +815,7 @@ function initExtras() {
     if (blockedByWall) {
       let best = null;
       let bestDist = 3.8;
-      for (const entry of near) {
+      for (const { entry } of near) {
         if (state.demolishedIds.has(entry.id)) continue;
         const d = entry.box.distanceToPoint(bumpPt);
         if (d < bestDist) {
@@ -1022,6 +1093,124 @@ function initExtras() {
     return { y, pitch: clamp(pitch, -0.28, 0.28), roll: clamp(roll, -0.18, 0.18) };
   }
 
+  function isInsideZones(x, z, zones, pad = 0) {
+    for (let i = 0; i < zones.length; i++) {
+      const z0 = zones[i];
+      if (x >= z0.minX - pad && x <= z0.maxX + pad && z >= z0.minZ - pad && z <= z0.maxZ + pad) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function probeWalkablePoint(x, z, refY) {
+    let fy = walk.floor(x, z, refY);
+    if (Number.isFinite(fy)) return fy;
+    for (const altY of [0.15, refY + 0.45, refY - 0.45, 0.8, 1.5, -0.3]) {
+      fy = walk.floor(x, z, altY);
+      if (Number.isFinite(fy)) return fy;
+    }
+    return NaN;
+  }
+
+  function findNearestWalkableSpot(ox, oz, refY, avoidZones = []) {
+    // 1. If inside any zone (e.g. Building S ~140m wide), try edges right outside containing zone(s) first
+    const edgeCandidates = [];
+    for (const z0 of avoidZones) {
+      if (ox >= z0.minX && ox <= z0.maxX && oz >= z0.minZ && oz <= z0.maxZ) {
+        const cx = clamp(ox, z0.minX, z0.maxX);
+        const cz = clamp(oz, z0.minZ, z0.maxZ);
+        for (const margin of [2.5, 5.5, 10.0]) {
+          edgeCandidates.push(
+            [z0.minX - margin, cz],
+            [z0.maxX + margin, cz],
+            [cx, z0.minZ - margin],
+            [cx, z0.maxZ + margin]
+          );
+        }
+      }
+    }
+    edgeCandidates.sort((a, b) => Math.hypot(a[0] - ox, a[1] - oz) - Math.hypot(b[0] - ox, b[1] - oz));
+    for (const [cx, cz] of edgeCandidates) {
+      if (isInsideZones(cx, cz, avoidZones, 0.2)) continue;
+      if (pointInTruckOBB(cx, refY + 1.0, cz, 0.6)) continue;
+      const fy = probeWalkablePoint(cx, cz, refY);
+      if (Number.isFinite(fy)) return { x: cx, z: cz, y: fy };
+    }
+
+    // 2. Expanding radial spiral search out to 82m with neighbor walkability check
+    const radii = [4, 6, 8, 10, 13, 16, 20, 25, 31, 38, 46, 56, 68, 82];
+    for (const r of radii) {
+      const steps = r <= 12 ? 16 : 24;
+      for (let k = 0; k < steps; k++) {
+        const ang = (k / steps) * Math.PI * 2;
+        const cx = ox + Math.sin(ang) * r;
+        const cz = oz - Math.cos(ang) * r;
+        if (avoidZones.length && isInsideZones(cx, cz, avoidZones, 0.2)) continue;
+        if (pointInTruckOBB(cx, refY + 1.0, cz, 0.4)) continue;
+        const fy = probeWalkablePoint(cx, cz, refY);
+        if (Number.isFinite(fy)) {
+          if (
+            Number.isFinite(walk.floor(cx + 0.6, cz, fy)) ||
+            Number.isFinite(walk.floor(cx - 0.6, cz, fy)) ||
+            Number.isFinite(walk.floor(cx, cz + 0.6, fy)) ||
+            Number.isFinite(walk.floor(cx, cz - 0.6, fy))
+          ) {
+            return { x: cx, z: cz, y: fy };
+          }
+        }
+      }
+    }
+
+    // 3. Ultimate fallback: Riyue Plaza open avenue
+    const fbY = probeWalkablePoint(-186, 6, 0.15);
+    return { x: -186, z: 6, y: Number.isFinite(fbY) ? fbY : 0.15 };
+  }
+
+  function findSafeTruckSpotOutsideZones(px, pz, footY, heading, avoidZones = []) {
+    const candidates = [];
+    for (const z0 of avoidZones) {
+      if (px >= z0.minX - 2 && px <= z0.maxX + 2 && pz >= z0.minZ - 2 && pz <= z0.maxZ + 2) {
+        const cx = clamp(px, z0.minX, z0.maxX);
+        const cz = clamp(pz, z0.minZ, z0.maxZ);
+        for (const margin of [4.8, 8.5, 13.5]) {
+          candidates.push(
+            [z0.minX - margin, cz],
+            [z0.maxX + margin, cz],
+            [cx, z0.minZ - margin],
+            [cx, z0.maxZ + margin]
+          );
+        }
+      }
+    }
+    candidates.sort((a, b) => Math.hypot(a[0] - px, a[1] - pz) - Math.hypot(b[0] - px, b[1] - pz));
+    for (let ring = 1; ring <= 16; ring++) {
+      const r = ring * 4.5;
+      const steps = ring <= 4 ? 12 : 20;
+      for (let k = 0; k < steps; k++) {
+        const a = (k / steps) * Math.PI * 2;
+        candidates.push([px + Math.sin(a) * r, pz - Math.cos(a) * r]);
+      }
+    }
+    for (const [cx, cz] of candidates) {
+      if (avoidZones.length && isInsideZones(cx, cz, avoidZones, 2.0)) continue;
+      const refY = probeWalkablePoint(cx, cz, footY);
+      if (!Number.isFinite(refY)) continue;
+      const g = probeTruckGround(cx, cz, heading, refY, walk.floor);
+      if (g) return { x: cx, z: cz, y: g.y, pitch: g.pitch, roll: g.roll, heading };
+    }
+    // Deep inside a massive building: reset cleanly to Riyue Plaza open avenue
+    const fallbackY = probeWalkablePoint(-186, 6, 0.15);
+    return {
+      x: -186,
+      z: 6,
+      y: Number.isFinite(fallbackY) ? fallbackY : 0.15,
+      pitch: 0,
+      roll: 0,
+      heading: 0,
+    };
+  }
+
   function findNearbyRoadSpot(px, pz, footY, yaw, floorFn) {
     const candidates = [
       [px + Math.sin(yaw) * 4.8, pz - Math.cos(yaw) * 4.8],
@@ -1116,6 +1305,7 @@ function initExtras() {
     walk.setPose(state.tx, state.tz, state.ty, state.tHeading, -0.17);
     mountAvatarInCabOrGround();
     syncUI();
+    if (canvas && typeof canvas.focus === "function") canvas.focus({ preventScroll: true });
     showTip("已上车！WASD 开大运 · Shift 加速 · G 汽笛 · L 大灯 · F 下车", 3200);
     invalidate();
   }
@@ -1130,6 +1320,7 @@ function initExtras() {
     const lx = -Math.cos(state.tHeading), lz = -Math.sin(state.tHeading);
     const fx = Math.sin(state.tHeading), fz = -Math.cos(state.tHeading);
     let sideSign = 1;
+    let relocatedOutsideRuins = false;
     let dropX = state.tx + lx * 3.1 + fx * 2.5;
     let dropZ = state.tz + lz * 3.1 + fz * 2.5;
     let dropY = walk.floor(dropX, dropZ, state.ty);
@@ -1145,19 +1336,32 @@ function initExtras() {
       dropY = walk.floor(dropX, dropZ, state.ty);
     }
     if (!Number.isFinite(dropY)) {
-      dropX = state.tx;
-      dropZ = state.tz;
-      dropY = state.ty;
+      // Truck is parked inside a demolished building footprint: search outward to nearest walkable ground!
+      const safe = findNearestWalkableSpot(state.tx, state.tz, state.ty, state.demolishedZones);
+      dropX = safe.x;
+      dropZ = safe.z;
+      dropY = safe.y;
+      relocatedOutsideRuins = true;
     }
-    // Frame camera from outside-front looking back diagonally so both character AND Dayun front grille show cleanly!
-    const camYaw = wrapAngle(state.tHeading + sideSign * 2.25);
-    state.charHeading = wrapAngle(state.tHeading + sideSign * 0.45);
+    // Frame camera so both character and Dayun truck show cleanly!
+    const camYaw = relocatedOutsideRuins
+      ? Math.atan2(state.tx - dropX, dropZ - state.tz)
+      : wrapAngle(state.tHeading + sideSign * 2.25);
+    state.charHeading = relocatedOutsideRuins
+      ? camYaw
+      : wrapAngle(state.tHeading + sideSign * 0.45);
     state.charHeadingInit = true;
     state.camReady = false;
     walk.setPose(dropX, dropZ, dropY, camYaw, -0.14);
     mountAvatarInCabOrGround();
     syncUI();
-    showTip("已下车，大运重卡停在身旁（按 F 可再次上车）", 2200);
+    if (canvas && typeof canvas.focus === "function") canvas.focus({ preventScroll: true });
+    showTip(
+      relocatedOutsideRuins
+        ? "已下车并移至废墟外安全路面（按 F 可再次上车）"
+        : "已下车，大运重卡停在身旁（按 F 可再次上车）",
+      2400
+    );
     invalidate();
   }
 
@@ -1310,6 +1514,7 @@ function initExtras() {
     const maxSteer = 0.54 / (1 + Math.abs(state.tSpeed) * 0.032);
     const targetSteer = steerIn * maxSteer;
     state.tSteer += (targetSteer - state.tSteer) * (1 - Math.exp(-dt * 11));
+    if (Math.abs(targetSteer) < 1e-4 && Math.abs(state.tSteer) < 1e-3) state.tSteer = 0;
 
     // Ackermann heavy truck heading update (wheelbase ~ 4.4m)
     const prevHeading = state.tHeading;
@@ -1319,21 +1524,19 @@ function initExtras() {
       state.tHeading = wrapAngle(state.tHeading - yawRate * dt);
     }
 
-    // Sub-stepped terrain & building collision + demolition check!
+    // Sub-stepped terrain collision; demolition impact runs AT MOST ONCE per frame outside the sub-step loop!
     const dist = state.tSpeed * dt;
     let moved = false;
     if (Math.abs(dist) > 1e-4) {
-      checkTruckBuildingImpact(false);
+      const preStepSpeed = state.tSpeed;
+      let blockedByWall = false;
+      let hitDeadStop = false;
       const steps = Math.max(1, Math.ceil(Math.abs(dist) / 0.35));
       const fx = Math.sin(state.tHeading), fz = -Math.cos(state.tHeading);
       for (let i = 0; i < steps; i++) {
         const nx = state.tx + (fx * dist) / steps;
         const nz = state.tz + (fz * dist) / steps;
-        let g = probeTruckGround(nx, nz, state.tHeading, state.ty, floor);
-        if (!g && checkTruckBuildingImpact(true)) {
-          // Building just collapsed — immediately re-probe so truck smashes straight through!
-          g = probeTruckGround(nx, nz, state.tHeading, state.ty, floor);
-        }
+        const g = probeTruckGround(nx, nz, state.tHeading, state.ty, floor);
         if (g) {
           state.tx = nx;
           state.tz = nz;
@@ -1342,6 +1545,7 @@ function initExtras() {
           state.tRoll += (g.roll - state.tRoll) * (1 - Math.exp(-dt * 10));
           moved = true;
         } else {
+          blockedByWall = true;
           // Try gentle wall-slide along X or Z independently so truck glides cleanly along walls!
           const gx = probeTruckGround(nx, state.tz, state.tHeading, state.ty, floor);
           const gz = !gx ? probeTruckGround(state.tx, nz, state.tHeading, state.ty, floor) : null;
@@ -1356,11 +1560,19 @@ function initExtras() {
             state.tSpeed *= 0.82;
             moved = true;
           } else {
-            // Soft bump stop
-            state.tSpeed *= -0.18;
+            hitDeadStop = true;
             break;
           }
         }
+      }
+      const demolished = checkTruckBuildingImpact(blockedByWall, preStepSpeed);
+      if (demolished) {
+        if (hitDeadStop || Math.abs(state.tSpeed) < Math.abs(preStepSpeed) * 0.7) {
+          state.tSpeed = preStepSpeed * 0.78;
+        }
+      } else if (hitDeadStop) {
+        // Soft bump stop against non-destructible obstacle
+        state.tSpeed *= -0.18;
       }
     }
 
@@ -1370,6 +1582,8 @@ function initExtras() {
     const targetSuspRoll = -state.tSteer * clamp(state.tSpeed / 14, -1, 1) * 0.085;
     state.tSuspPitch += (targetSuspPitch - state.tSuspPitch) * (1 - Math.exp(-dt * 7));
     state.tSuspRoll += (targetSuspRoll - state.tSuspRoll) * (1 - Math.exp(-dt * 7));
+    if (Math.abs(targetSuspPitch) < 1e-4 && Math.abs(state.tSuspPitch) < 1e-3) state.tSuspPitch = 0;
+    if (Math.abs(targetSuspRoll) < 1e-4 && Math.abs(state.tSuspRoll) < 1e-3) state.tSuspRoll = 0;
 
     // Brake taillights brighten dramatically when braking!
     for (const tl of state.truckTaillights) {
@@ -1432,6 +1646,7 @@ function initExtras() {
       mountAvatarInCabOrGround();
       animateAvatar(dt, now, Math.abs(state.tSpeed), false, true);
 
+      let camSettling = false;
       if (state.truckCockpitView) {
         // Cab driver's eye camera looking out through the big Dayun windshield!
         const fx = Math.sin(state.tHeading), fz = -Math.cos(state.tHeading);
@@ -1471,6 +1686,9 @@ function initExtras() {
           state.camPos.lerp(desiredPos, s);
           state.camTarget.lerp(desiredTarget, s);
         }
+        camSettling =
+          state.camPos.distanceToSquared(desiredPos) > 1e-4 ||
+          state.camTarget.distanceToSquared(desiredTarget) > 1e-4;
         cam.position.copy(state.camPos);
         if (state.camShake > 0.005) {
           const sh = state.camShake;
@@ -1481,8 +1699,16 @@ function initExtras() {
         cam.lookAt(state.camTarget);
       }
 
-      // Keep rendering smoothly while truck is moving, coasting, steering, or debris flying!
-      return vfxActive || Math.abs(state.tSpeed) > 0.03 || Math.abs(state.tSteer) > 0.01 || now < state.hornUntil;
+      // Keep rendering smoothly while moving/steering/settling/debris flying, and sleep when parked idle!
+      return (
+        vfxActive ||
+        camSettling ||
+        Math.abs(state.tSpeed) > 0.03 ||
+        Math.abs(state.tSteer) > 0.01 ||
+        Math.abs(state.tSuspPitch) > 0.002 ||
+        Math.abs(state.tSuspRoll) > 0.002 ||
+        now < state.hornUntil
+      );
     }
 
     // 2. Third-Person On-Foot Campus Walk
@@ -1612,11 +1838,25 @@ function initExtras() {
       }
 
       @media(max-width:740px),(max-height:570px),(pointer:coarse){
-        #exDrawer{right:68px;top:calc(var(--safeTop) + 66px);width:min(248px,calc(100vw - 82px));padding:11px 12px}
+        #exDrawer{right:68px;top:calc(var(--safeTop) + 66px);width:min(248px,calc(100vw - 82px));max-height:calc(100dvh - 88px);overflow:auto;padding:11px 12px}
         .ex-card img{width:64px;height:64px}
         #exDriveHUD{bottom:calc(var(--safeBottom) + 148px);padding:6px 8px 6px 12px;gap:6px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px)}
         #exDriveHUD .ex-spd strong{font-size:20px}
         #exDriveHUD button{height:34px;padding:0 9px;font-size:12px}
+      }
+      @media(max-width:740px) and (max-height:740px){
+        #exDrawer{right:116px;width:min(244px,calc(100vw - 128px))}
+      }
+      @media(max-width:540px) and (min-height:501px){
+        #exDriveHUD{bottom:calc(var(--safeBottom) + 196px)}
+        body.ex-driving #walkTip{bottom:calc(var(--safeBottom) + 266px)}
+      }
+      @media(max-height:500px){
+        #exDrawer{right:max(106px,calc(env(safe-area-inset-right) + 102px));top:calc(var(--safeTop) + 54px);width:min(248px,calc(100vw - 120px));max-height:calc(100dvh - 66px)}
+        #exDriveHUD{bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100vw - 216px);padding:5px 8px 5px 10px;gap:5px;flex-wrap:nowrap}
+        #exDriveHUD .ex-spd strong{font-size:18px;min-width:28px}
+        #exDriveHUD button{height:32px;padding:0 8px;font-size:12px}
+        body.ex-driving #walkTip{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 52px)}
       }
     `;
     document.head.appendChild(style);
@@ -1625,13 +1865,24 @@ function initExtras() {
     const walkUI = document.getElementById("walkUI");
     if (!tools || !walkUI) return;
 
+    function bindBtn(btn, handler) {
+      if (!btn) return;
+      btn.onclick = e => {
+        btn.blur();
+        if (canvas && typeof canvas.focus === "function") {
+          canvas.focus({ preventScroll: true });
+        }
+        handler(e);
+      };
+    }
+
     // 1. Third-person toggle button (#exViewBtn)
     const viewBtn = document.createElement("button");
     viewBtn.id = "exViewBtn";
     viewBtn.className = "glass";
     viewBtn.title = "切换第一 / 第三人称视角 (C)";
     viewBtn.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/><path d="M18.5 5.5 22 4v6l-3.5-1.5"/></svg><span>三视角</span>`;
-    viewBtn.onclick = () => toggleThirdPerson();
+    bindBtn(viewBtn, () => toggleThirdPerson());
 
     // 2. Skin drawer button (#exSkinBtn)
     const skinBtn = document.createElement("button");
@@ -1639,10 +1890,10 @@ function initExtras() {
     skinBtn.className = "glass";
     skinBtn.title = "切换角色皮肤";
     skinBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M8 4 4 7l2 4 2-1v10h8V10l2 1 2-4-4-3a4 4 0 0 1-8 0Z"/></svg><span>皮肤</span>`;
-    skinBtn.onclick = () => {
+    bindBtn(skinBtn, () => {
       state.drawerOpen = !state.drawerOpen;
       syncUI();
-    };
+    });
 
     // 3. Dayun Heavy Truck button (#exTruckBtn)
     const truckBtn = document.createElement("button");
@@ -1650,10 +1901,10 @@ function initExtras() {
     truckBtn.className = "glass";
     truckBtn.title = "召唤 / 驾驶大运重卡 (F)";
     truckBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M2 15V6h11v9M13 9h5l3 3v3h-8M2 15h19"/><circle cx="6.5" cy="17" r="2.2"/><circle cx="16.5" cy="17" r="2.2"/></svg><span>开大运</span>`;
-    truckBtn.onclick = () => {
+    bindBtn(truckBtn, () => {
       if (state.driving) exitTruck();
       else enterTruck();
-    };
+    });
 
     // Prepend cleanly to the top of #walkTools so players see them immediately!
     tools.prepend(truckBtn);
@@ -1690,18 +1941,18 @@ function initExtras() {
       card.className = "ex-card";
       card.dataset.skin = s.id;
       card.innerHTML = `<img src="${s.thumb}" alt="${s.name}"><b>${s.name}</b><small>${s.tag}</small>`;
-      card.onclick = () => selectSkin(s.id);
+      bindBtn(card, () => selectSkin(s.id));
       listEl.appendChild(card);
     }
 
-    drawer.querySelector("#exCloseDrawer").onclick = () => { state.drawerOpen = false; syncUI(); };
-    drawer.querySelector("#exModeBtn").onclick = () => toggleThirdPerson();
-    drawer.querySelector("#exSummonBtn").onclick = () => {
+    bindBtn(drawer.querySelector("#exCloseDrawer"), () => { state.drawerOpen = false; syncUI(); });
+    bindBtn(drawer.querySelector("#exModeBtn"), () => toggleThirdPerson());
+    bindBtn(drawer.querySelector("#exSummonBtn"), () => {
       state.drawerOpen = false;
       syncUI();
       summonTruck(false);
-    };
-    drawer.querySelector("#exRestoreDrawerBtn").onclick = () => restoreAllBuildings();
+    });
+    bindBtn(drawer.querySelector("#exRestoreDrawerBtn"), () => restoreAllBuildings());
 
     // 5. Dayun Heavy Truck Driving HUD
     const hud = document.createElement("div");
@@ -1720,11 +1971,11 @@ function initExtras() {
     `;
     walkUI.appendChild(hud);
 
-    hud.querySelector("#exHornBtn").onclick = () => playDayunHorn();
-    hud.querySelector("#exLightBtn").onclick = () => setTruckLights(!state.lightsOn);
-    hud.querySelector("#exCamBtn").onclick = () => toggleThirdPerson();
-    hud.querySelector("#exRestoreBtn").onclick = () => restoreAllBuildings();
-    hud.querySelector("#exExitBtn").onclick = () => exitTruck();
+    bindBtn(hud.querySelector("#exHornBtn"), () => playDayunHorn());
+    bindBtn(hud.querySelector("#exLightBtn"), () => setTruckLights(!state.lightsOn));
+    bindBtn(hud.querySelector("#exCamBtn"), () => toggleThirdPerson());
+    bindBtn(hud.querySelector("#exRestoreBtn"), () => restoreAllBuildings());
+    bindBtn(hud.querySelector("#exExitBtn"), () => exitTruck());
 
     // Mouse wheel zoom in 3P walk / truck mode!
     canvas.addEventListener("wheel", e => {
@@ -1828,10 +2079,25 @@ function initExtras() {
   window.__quyuanExtras = {
     isDriving: () => state.driving,
     isDemolished: id => state.demolishedIds.has(id),
+    getEyeHeight: () => (state.driving ? 2.55 : 1.64),
     tickDrive,
     afterStep,
     onWalkEnter() {
       state.camReady = false;
+      // Keep demolished buildings hidden across bird's-eye -> walk transitions
+      for (const id of state.demolishedIds) {
+        const entry = state.destructiblesById.get(id);
+        if (!entry) continue;
+        for (const n of entry.asset.nodes) {
+          if (n) n.visible = false;
+        }
+        if (entry.fineEntry) {
+          entry.fineEntry.active = false;
+          host.resetFineMask?.(entry.fineEntry.id);
+          if (entry.fineEntry.shell) entry.fineEntry.shell.visible = false;
+          if (entry.fineEntry.loaded) entry.fineEntry.loaded.visible = false;
+        }
+      }
       if (state.thirdPerson) loadSkin(state.skinId);
       if (state.wantAutoTruck) {
         state.wantAutoTruck = false;
@@ -1843,6 +2109,19 @@ function initExtras() {
       syncUI();
     },
     onWalkExit() {
+      // Snap any in-progress collapse animation to hidden so nothing stays frozen half-tilted in bird's-eye
+      if (state.collapsing.length) {
+        for (const c of state.collapsing) {
+          for (const s of c.nodes) {
+            if (s.obj) s.obj.visible = false;
+          }
+          if (c.entry.fineEntry && c.entry.fineEntry.shell) {
+            c.entry.fineEntry.shell.visible = false;
+          }
+        }
+        state.collapsing.length = 0;
+        renderer.shadowMap.needsUpdate = true;
+      }
       if (state.driving) {
         state.driving = false;
         state.tSpeed = 0;
