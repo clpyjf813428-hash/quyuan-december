@@ -2941,8 +2941,8 @@ resize();w.addEventListener('resize',resize);w.visualViewport?.addEventListener(
 if(!document.fullscreenEnabled&&!document.webkitFullscreenEnabled)btn('full').hidden=true;
 function full(){
  const root=document.documentElement;
- if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document);
- else (root.requestFullscreen||root.webkitRequestFullscreen)?.call(root)?.catch(()=>{});
+ if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen)?.call(document)?.catch?.(()=>{});
+ else (root.requestFullscreen||root.webkitRequestFullscreen)?.call(root)?.catch?.(()=>{});
 }
 for(const [key,code,label] of controls){
  const el=document.createElement('button');el.dataset.key=key;

@@ -241,7 +241,7 @@ function initExtras() {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === "suspended") audioCtx.resume();
+      if (audioCtx.state === "suspended") audioCtx.resume()?.catch?.(() => {});
       const now = audioCtx.currentTime;
       const dur = 0.62;
       const master = audioCtx.createGain();
@@ -287,7 +287,7 @@ function initExtras() {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === "suspended") audioCtx.resume();
+      if (audioCtx.state === "suspended") audioCtx.resume()?.catch?.(() => {});
       const now = audioCtx.currentTime;
 
       // 1. Sub-bass heavy impact boom

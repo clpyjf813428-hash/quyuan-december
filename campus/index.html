@@ -696,7 +696,7 @@ footer a:hover{text-decoration:underline}
 #reader button,#reader section,#reader #desk{pointer-events:auto}
 #reader button{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #ffffff21;cursor:pointer;border-radius:14px;padding:11px 15px;background:#ffffff0e;color:inherit;font:inherit;line-height:1.33;min-height:40px;white-space:nowrap;transition:background .17s}
 #reader button:hover{background:#ffffff27}#reader button:focus-visible{outline:2px solid var(--sun)}
-#reader #roomOpen,#reader #roomUse,#rToast,#roomMenu,#desk{background:#11272eee;box-shadow:0 8px 38px #09161f33;backdrop-filter:blur(18px);border:1px solid #ffffff26;border-radius:18px}
+#reader #roomOpen,#reader #roomUse,#rToast,#roomMenu,#desk{background:#11272eee;box-shadow:0 8px 38px #09161f33;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid #ffffff26;border-radius:18px}
 #reader #roomOpen,#reader #roomUse,#rToast{position:absolute;left:50%;transform:translateX(-50%);border-radius:32px;font-weight:600}
 #reader #roomOpen{top:24px;color:#ffdfaa;padding:12px 23px}
 #reader #roomUse{bottom:112px;padding:13px 26px}
@@ -723,7 +723,7 @@ footer a:hover{text-decoration:underline}
 @media(max-width:370px){#reader #roomOpen{font-size:12px;top:147px}#reader .roomrow button{font-size:12px;padding:8px 5px}}
 @media(max-height:535px){#reader #roomOpen{top:10px}#desk{bottom:7px;padding:9px}#dial{width:85px;height:85px}#reader #roomUse{bottom:13%}}
 
-#reader footer{position:static;display:block;inset:auto;transform:none;height:auto;width:auto;max-width:none;margin:13px 0 0;padding:0;box-shadow:none;border:none;backdrop-filter:none;background:none;text-align:left;pointer-events:none}
+#reader footer{position:static;display:block;inset:auto;transform:none;height:auto;width:auto;max-width:none;margin:13px 0 0;padding:0;box-shadow:none;border:none;-webkit-backdrop-filter:none;backdrop-filter:none;background:none;text-align:left;pointer-events:none}
 #reader #roomMenu{z-index:4}
 #reader #roomMenu header{position:static;border:none;box-shadow:none;background:none;transform:none;height:auto}
 body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy #walkAuto,body.instudy #walkShare,body.instudy .walk-story,body.instudy #walkUI button[aria-label*="方块"]{display:none!important}
@@ -1080,6 +1080,8 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 
     if (location.protocol === 'file:') loadFailed('请先启动本地服务，再从浏览器访问 /viewer/。');
 
+    else if (!window.DecompressionStream) loadFailed('当前浏览器版本较旧（苹果设备需 iOS / Safari 16.4 及以上），请升级系统或换用新版浏览器，也可先查看校园平面图。');
+
     else import('./walk-7727ab04059a.js?edition=7727ab04059a&ex=4').catch(e => {
 
       console.error(e);
@@ -1091,7 +1093,7 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
   </script>
 
 <div class="back-index"><a href="../">首页</a><a id="district" href="../winter/#central">单栋漫游</a></div>
-<style>.back-index{position:fixed;top:calc(13px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);border:1px solid #fff6;border-radius:23px;display:flex;background:#16262fbc;backdrop-filter:blur(14px);align-items:center;z-index:5;overflow:hidden}.back-index a{font:14px/1 "Microsoft YaHei",sans-serif;color:white;padding:12px 14px;text-decoration:none;white-space:nowrap}.back-index a+a{border-left:1px solid #fff4;background:#fff1}.back-index a:hover{background:#fff3}body:has(.no-hud) .back-index{display:none}
+<style>.back-index{position:fixed;top:calc(13px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);border:1px solid #fff6;border-radius:23px;display:flex;background:#16262fbc;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);align-items:center;z-index:5;overflow:hidden}.back-index a{font:14px/1 "Microsoft YaHei",sans-serif;color:white;padding:12px 14px;text-decoration:none;white-space:nowrap}.back-index a+a{border-left:1px solid #fff4;background:#fff1}.back-index a:hover{background:#fff3}body:has(.no-hud) .back-index{display:none}
 @media(max-width:830px){.back-index{top:calc(71px + env(safe-area-inset-top));left:50%}.back-index a{font-size:13px;padding:11px 12px}}@media(max-width:355px){.back-index{left:50%}.back-index a{padding:10px 8px}}
 @media(max-width:720px){body:has(#stage:not(.walking)) .back-index{top:calc(122px + env(safe-area-inset-top));left:var(--gap);transform:none}body:has(#stage:not(.walking) #menu:not([hidden])) .back-index{display:none}}
 @media(max-height:480px) and (min-width:620px){.back-index,body:has(#stage:not(.walking)) .back-index{top:calc(14px + env(safe-area-inset-top));left:54%;transform:translateX(-50%)}}

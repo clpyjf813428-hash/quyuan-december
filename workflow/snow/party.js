@@ -31,7 +31,7 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
  }
  function wake(){
    if(!enabled)return
-   try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}
+   try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audio??=new AC();if(audio.state==='suspended')audio.resume()?.catch?.(()=>{})}catch{}
  }
  sound.onclick=()=>{enabled=!enabled;sound.setAttribute('aria-pressed',String(enabled));wake();tone(640,810,.179,.044)}
  const walls=winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,notice})

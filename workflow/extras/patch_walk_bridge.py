@@ -176,6 +176,17 @@ def apply_bridge_v2(txt: str) -> tuple[str, bool]:
         "host_export_v2",
     )
 
+    # V2-F: Safari/iOS WebKit fullscreen & AudioContext compatibility
+    old_fs = 'Lv(document.fullscreenEnabled);Se("fullscreen").onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{Lv(!1)}};document.addEventListener("fullscreenchange",()=>{let r=!!document.fullscreenElement;for(let e of["fullscreen","walkBig"])Se(e).querySelector("use").setAttribute("href",r?"#exitIcon":"#fullIcon"),Se(e).title=r?"\\u9000\\u51FA\\u5168\\u5C4F":"\\u5168\\u5C4F",Se(e).setAttribute("aria-label",Se(e).title)});'
+    new_fs = 'Lv(!!(document.fullscreenEnabled||document.webkitFullscreenEnabled));Se("fullscreen").onclick=async()=>{try{let r=document.fullscreenElement||document.webkitFullscreenElement,e=document.exitFullscreen||document.webkitExitFullscreen,t=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;r?e&&await Promise.resolve(e.call(document)):t&&await Promise.resolve(t.call(document.documentElement))}catch{Lv(!1)}};let _fsSync=()=>{let r=!!(document.fullscreenElement||document.webkitFullscreenElement);for(let e of["fullscreen","walkBig"])Se(e).querySelector("use").setAttribute("href",r?"#exitIcon":"#fullIcon"),Se(e).title=r?"\\u9000\\u51FA\\u5168\\u5C4F":"\\u5168\\u5C4F",Se(e).setAttribute("aria-label",Se(e).title)};document.addEventListener("fullscreenchange",_fsSync);document.addEventListener("webkitfullscreenchange",_fsSync);'
+    if old_fs in txt:
+        txt = patch_once(txt, old_fs, new_fs, "safari_fullscreen")
+
+    old_ac = 'toggle(){if(!r){r=new AudioContext,e=r.createGain(),'
+    new_ac = 'toggle(){if(!r){let _ac=window.AudioContext||window.webkitAudioContext;if(!_ac)return;r=new _ac,e=r.createGain(),'
+    if old_ac in txt:
+        txt = patch_once(txt, old_ac, new_ac, "safari_audiocontext")
+
     return txt, True
 
 

@@ -51,7 +51,7 @@ document.addEventListener('click',e=>{
  if(!/^campus\/(?:\?.*)?$/.test(href))return
  e.preventDefault()
  $('#fullTrip').href=href
- $('#tripText').textContent=fine?'行走时会加载附近的精细楼体。图书馆约 20 MB，其余每栋约 9～11 MB。建议连接无线网络后进入。':'手机默认均衡画质。点「均衡」可切换到高清，想省流量也可以先看平面图。'
+ $('#tripText').textContent=fine?'行走时会加载附近的精细楼体。图书馆约 20 MB，其余每栋约 9～11 MB。建议连接无线网络后进入；苹果用户在微信/抖音内建议点右上角用 Safari 打开。':'手机默认均衡画质。点「均衡」可切换到高清，想省流量也可以先看平面图；苹果用户在微信/抖音内若遇闪退，请点右上角用 Safari 打开。'
  const label=fine?'最高精度漫游':href.includes('blocks=')?'方块校园':href.includes('story=')?'最后一次下课':href.includes('truck=')?'开大运':href.includes('tp=')?'第三人称漫游':'全校漫游'
  $('#fullTrip').textContent='进入'+label
  openBox('#trip')

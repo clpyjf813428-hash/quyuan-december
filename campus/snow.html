@@ -686,7 +686,7 @@ footer a:hover{text-decoration:underline}
 #reader button,#reader section,#reader #desk{pointer-events:auto}
 #reader button{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #ffffff21;cursor:pointer;border-radius:14px;padding:11px 15px;background:#ffffff0e;color:inherit;font:inherit;line-height:1.33;min-height:40px;white-space:nowrap;transition:background .17s}
 #reader button:hover{background:#ffffff27}#reader button:focus-visible{outline:2px solid var(--sun)}
-#reader #roomOpen,#reader #roomUse,#rToast,#roomMenu,#desk{background:#11272eee;box-shadow:0 8px 38px #09161f33;backdrop-filter:blur(18px);border:1px solid #ffffff26;border-radius:18px}
+#reader #roomOpen,#reader #roomUse,#rToast,#roomMenu,#desk{background:#11272eee;box-shadow:0 8px 38px #09161f33;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid #ffffff26;border-radius:18px}
 #reader #roomOpen,#reader #roomUse,#rToast{position:absolute;left:50%;transform:translateX(-50%);border-radius:32px;font-weight:600}
 #reader #roomOpen{top:24px;color:#ffdfaa;padding:12px 23px}
 #reader #roomUse{bottom:112px;padding:13px 26px}
@@ -713,7 +713,7 @@ footer a:hover{text-decoration:underline}
 @media(max-width:370px){#reader #roomOpen{font-size:12px;top:147px}#reader .roomrow button{font-size:12px;padding:8px 5px}}
 @media(max-height:535px){#reader #roomOpen{top:10px}#desk{bottom:7px;padding:9px}#dial{width:85px;height:85px}#reader #roomUse{bottom:13%}}
 
-#reader footer{position:static;display:block;inset:auto;transform:none;height:auto;width:auto;max-width:none;margin:13px 0 0;padding:0;box-shadow:none;border:none;backdrop-filter:none;background:none;text-align:left;pointer-events:none}
+#reader footer{position:static;display:block;inset:auto;transform:none;height:auto;width:auto;max-width:none;margin:13px 0 0;padding:0;box-shadow:none;border:none;-webkit-backdrop-filter:none;backdrop-filter:none;background:none;text-align:left;pointer-events:none}
 #reader #roomMenu{z-index:4}
 #reader #roomMenu header{position:static;border:none;box-shadow:none;background:none;transform:none;height:auto}
 body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy #walkAuto,body.instudy #walkShare,body.instudy .walk-story,body.instudy #walkUI button[aria-label*="方块"]{display:none!important}
@@ -752,8 +752,8 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 #walkUI .walk-choice{padding-left:12px;border-color:#17395726;color:var(--sea);font-size:14px;min-height:33px}
 #walkUI .walk-choice svg:first-child{display:none}
 #walkUI .walk-choice select{color:var(--ink)}
-#walkUI #walkTools{display:flex;top:var(--safeTop);right:max(var(--pad),env(safe-area-inset-right));max-width:none;gap:5px;align-items:center;background:var(--glass);border:1px solid #ffffff42;box-shadow:0 4px 20px #12374c20;backdrop-filter:blur(16px);padding:4px;border-radius:17px}
-#walkUI #walkTools button.glass{min-height:40px;height:40px;min-width:39px;width:auto;display:flex;flex-direction:row;gap:6px;font-size:13px;padding:0 10px;box-shadow:none;background:none;border:0;backdrop-filter:none;border-radius:12px}
+#walkUI #walkTools{display:flex;top:var(--safeTop);right:max(var(--pad),env(safe-area-inset-right));max-width:none;gap:5px;align-items:center;background:var(--glass);border:1px solid #ffffff42;box-shadow:0 4px 20px #12374c20;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);padding:4px;border-radius:17px}
+#walkUI #walkTools button.glass{min-height:40px;height:40px;min-width:39px;width:auto;display:flex;flex-direction:row;gap:6px;font-size:13px;padding:0 10px;box-shadow:none;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:12px}
 #walkUI #walkTools :is(#walkBig,#sound,#cleanView).glass{padding:0 8px}
 #walkUI #walkTools #cleanView span{display:none}
 #walkUI #walkTools button.glass:hover,#snowBar button:hover{background:#ffffff22}
@@ -763,14 +763,14 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 #walkUI #sprint{bottom:calc(var(--safeBottom) + clamp(106px,16vmin,150px) + 12px);height:38px;background:var(--glass);left:calc(var(--pad) + 8px);font-size:13px}
 #walkUI #sprint.running{background:var(--sun)}
 #scene.armed,#scene.armed:active{cursor:none}
-#partyHud {position:absolute;inset:0;pointer-events:none;user-select:none;font-family:"Microsoft YaHei UI",sans-serif}
+#partyHud {position:absolute;inset:0;pointer-events:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:"Microsoft YaHei UI",sans-serif}
 #companion{position:absolute;right:0;bottom:0;width:clamp(200px,min(26vw,40vh),420px);aspect-ratio:1;pointer-events:none;filter:drop-shadow(0 8px 6px #0c21364a)}
 #reticle{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px #0a2435b3)}
 #reticle i,#reticle b{position:absolute;inset:4px;border:2px solid white;box-shadow:0 0 0 1px #103448aa,inset 0 0 0 1px #10344866;border-radius:50%}
 #reticle b{inset:11px;background:#ffe192;border:none;box-shadow:0 0 0 1px #14364eb3}
 #reticle.hit i{animation:pop .32s ease-out}
 @keyframes pop{0%{transform:scale(.6);border-color:#ffdc7b}50%{transform:scale(1.8);border-color:#affff8}}
-#snowBar,#snowNotice,#deadline{position:absolute;left:50%;white-space:nowrap;transform:translateX(-50%);display:flex;align-items:center;padding:6px;gap:4px;color:white;background:var(--glass);backdrop-filter:blur(16px);border-radius:19px;border:1px solid #ffffff42;box-shadow:0 4px 18px #0d243433;font-size:14px;font-weight:600}
+#snowBar,#snowNotice,#deadline{position:absolute;left:50%;white-space:nowrap;transform:translateX(-50%);display:flex;align-items:center;padding:6px;gap:4px;color:white;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-radius:19px;border:1px solid #ffffff42;box-shadow:0 4px 18px #0d243433;font-size:14px;font-weight:600}
 #snowBar{bottom:var(--safeBottom)}
 #snowBar button{color:white;padding:0 12px;height:40px;font-size:14px;border-radius:13px;gap:8px;touch-action:none}
 #snowBar svg,#deadline svg{width:18px;height:18px}
@@ -809,7 +809,7 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
  #walkUI .walk-map i{top:2px;font-size:9px;line-height:13px}
  #walkUI #walkPad{display:flex;width:clamp(82px,23vmin,120px);height:auto;aspect-ratio:1;left:max(20px,env(safe-area-inset-left));bottom:calc(var(--safeBottom) + 13px)}
  #walkUI:not([hidden]) #sprint{bottom:calc(var(--safeBottom) + clamp(82px,23vmin,120px) + 23px);left:max(22px,env(safe-area-inset-left));min-width:0;padding:0 13px;height:36px}
- #snowBar{left:auto;right:max(15px,env(safe-area-inset-right));bottom:calc(var(--safeBottom) + 8px);transform:none;padding:0;gap:7px;display:grid;grid-template-columns:44px 44px;border:0;background:none;box-shadow:none;backdrop-filter:none}
+ #snowBar{left:auto;right:max(15px,env(safe-area-inset-right));bottom:calc(var(--safeBottom) + 8px);transform:none;padding:0;gap:7px;display:grid;grid-template-columns:44px 44px;border:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
  #snowBar button{border-radius:50%;padding:0;width:44px;height:44px;border:1px solid #fff7;background:var(--glass);box-shadow:0 3px 12px #11253d33}
  #snowBar button:hover{background:var(--glass)}
  #snowBar kbd,#snowBar .hint,#snowBar button:not(#cast) span{display:none}
@@ -1257,7 +1257,9 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 
     }
 
-    import('./snow-game-6afc7665b9be.js').catch(e => {
+    if (!window.DecompressionStream) loadFailed('当前浏览器版本较旧（苹果设备需 iOS / Safari 16.4 及以上），请升级系统或换用新版浏览器。');
+
+    else import('./snow-game-6afc7665b9be.js').catch(e => {
 
       console.error(e);
 
