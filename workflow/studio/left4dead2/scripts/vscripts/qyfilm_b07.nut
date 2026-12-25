@@ -1,9 +1,27 @@
 ::QFHost <- Entities.FindByClassname(null,"worldspawn")
+::QFBoot <- -1.0
 ::QFStart <- -1.0
 ::QFIndex <- 0
 ::QFPlayer <- null
-::QFNext <- function(dt=0.001){DoEntFire("!self","RunScriptCode","::QFStep()",dt,::QFHost,::QFHost)}
+::QFDone <- false
+::QFMaxSec <- 24.0
+::QFNext <- function(dt=0.001){if(!::QFDone)DoEntFire("!self","RunScriptCode","::QFStep()",dt,::QFHost,::QFHost)}
 ::QFCmd <- function(cmd){SendToConsole(cmd)}
+::QFFinish <- function(reason="done"){
+ if(::QFDone)return;
+ ::QFDone=true;
+ try{printl("QYEXIT "+reason+" #"+::QFIndex);}catch(e){}
+ SendToConsole("-attack");
+ SendToConsole("-forward");
+ SendToConsole("-speed");
+ SendToConsole("-moveleft");
+ SendToConsole("-moveright");
+ SendToConsole("m_yaw 0.022");
+ SendToConsole("m_pitch 0.022");
+ SendToConsole("host_framerate 0");
+ SendToConsole("endmovie");
+ SendToConsole("quit");
+}
 ::QFPlace <- function(x,y,z,yaw,pitch){
  ::QFPlayer.SetOrigin(Vector(x,y,z));::QFPlayer.SnapEyeAngles(QAngle(pitch,yaw,0));
 }
@@ -28,21 +46,32 @@
  foreach(i in all) i.Kill();
 }
 ::QFStep <- function(){
+ if(::QFDone)return;
  try{
   local p=GetListenServerHost();local now=Time();
-  if(!p||!p.IsSurvivor()||p.GetHealth()<=0||p.GetModelName()==""){::QFNext(0.23);return;}
+  if(::QFBoot<0.0)::QFBoot=now;
+  local dead=(p==null||!p.IsValid()||!p.IsSurvivor()||p.GetHealth()<=0);
+  if(::QFStart>=0.0){
+   if(dead){::QFFinish("player_dead");return;}
+   if((now-::QFStart)> ::QFMaxSec){::QFFinish("timeout");return;}
+  }else{
+   if((now-::QFBoot)>20.0){::QFFinish("boot_timeout");return;}
+   if(dead||p.GetModelName()==""){::QFNext(0.23);return;}
+   ::QFStart=now;printl("QYSTART "+now);
+  }
   ::QFPlayer=p;
-  if(::QFStart<0.0){::QFStart=now;printl("QYSTART "+now);}
   local fr=floor(0.5+(now-::QFStart)*30).tointeger();
   while(::QFIndex< ::QFCues.len() && ::QFCues[::QFIndex][0]<=fr){
    local entry=::QFCues[::QFIndex];::QFIndex++;
    printl("QYCUE "+entry[0]+" at "+fr);
    entry[1]();
+   if(::QFDone)return;
   }
   if(fr%15==0)::QFTrace(fr);
   ::QFLens(fr);
   if(::QFIndex< ::QFCues.len())::QFNext();
- }catch(e){printl("QYFAIL "+e+" #"+::QFIndex);SendToConsole("endmovie");SendToConsole("quit");}
+  else ::QFFinish("complete");
+ }catch(e){printl("QYFAIL "+e+" #"+::QFIndex);::QFFinish("error");}
 }
 
 
@@ -83,7 +112,7 @@ if(fr>=89 && fr<359){
  [336,function(){::QFCmd("+attack");}],
  [340,function(){::QFCmd("-attack");}],
  [362,function(){::QFCmd("-forward");::QFCmd("-attack");}],
- [388,function(){::QFCmd("endmovie");}],
- [410,function(){::QFCmd("host_framerate 0");::QFCmd("quit");}],
+ [388,function(){::QFCmd("endmovie");::QFCmd("m_yaw 0.022");::QFCmd("m_pitch 0.022");}],
+ [410,function(){::QFFinish("done");}],
 ]
 ::QFNext(0.08)
