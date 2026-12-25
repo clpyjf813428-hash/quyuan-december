@@ -127,6 +127,8 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
  const lockBtn=$('lockView')
  function syncLock(){
   const locked=document.pointerLockElement===canvas
+  if(locked&&lake?.wet){try{document.exitPointerLock?.()}catch{}return}
+  if(!locked)control.stop(true)
   $('partyHud').classList.toggle('locked',locked)
   if(lockBtn){
    lockBtn.setAttribute('aria-pressed',String(locked))
@@ -138,7 +140,7 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
   invalidate()
  }
  document.addEventListener('pointerlockchange',syncLock)
- if(lockBtn)lockBtn.onclick=e=>{e.preventDefault();walk.snowLockToggle?.();canvas.focus({preventScroll:true})}
+ if(lockBtn)lockBtn.onclick=e=>{e.preventDefault();if(lake?.wet){if(document.pointerLockElement)try{document.exitPointerLock?.()}catch{}return}walk.snowLockToggle?.();canvas.focus({preventScroll:true})}
  canvas.addEventListener('pointerdown',e=>{
   if(!live())return
   if(e.button===1){e.preventDefault();walk.snowLockToggle?.();return}
@@ -182,7 +184,7 @@ export function party({walk,scene,assets,modelRoot,dome,renderer,canvas,invalida
  dome.snowKey=e=>{
    if(!walk.active||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,select,textarea,dialog,[contenteditable]'))return false
    if(e.code==='Escape'||e.code==='KeyH'||e.code==='Home'||/^(Digit|Numpad)[0-9]$/.test(e.code))cancel()
-   const actions={KeyF:control.auto?control.press:shot,KeyG:control.toggle,KeyQ:carry,KeyR:reset,KeyV:()=>walk.snowLockToggle?.()}
+   const actions={KeyF:control.auto?control.press:shot,KeyG:control.toggle,KeyQ:carry,KeyR:reset,KeyV:()=>{if(lake?.wet){if(document.pointerLockElement)try{document.exitPointerLock?.()}catch{}return}walk.snowLockToggle?.()}}
    if(!actions[e.code])return false
    e.preventDefault();e.stopImmediatePropagation()
    if(!e.repeat)actions[e.code]()

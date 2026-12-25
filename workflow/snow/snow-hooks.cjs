@@ -116,6 +116,18 @@ exports.walking=function(walk,modules){
   '  document.addEventListener(\'mousemove\',e=>{if(!lock||!active)return;if(Math.abs(e.movementX)>350||Math.abs(e.movementY)>350)return;look(e.movementX,e.movementY,.88);});'
  ].join('\n'))
  walk=patch(walk,'pitch=clamp(tilt,-1.39,1.39);','pitch=clamp(tilt,-1.48,1.48);')
+ if(!walk.includes('snowKey')){
+  walk=patch(walk,"if(chair&&active&&e.code!=='Escape'&&e.code!=='KeyT')return;",[
+   "if(chair&&active&&e.code!=='Escape'&&e.code!=='KeyT')return;",
+   '    if(skyDome?.snowKey?.(e))return;'
+  ].join('\n'))
+ }
+ const lockToggle='snowLockToggle(){if(document.pointerLockElement===canvas)document.exitPointerLock();else if(active&&!step?.ice?.wetAt?.(x,z,foot)&&canvas.requestPointerLock)try{Promise.resolve(canvas.requestPointerLock()).catch(()=>{})}catch{}},'
+ if(walk.includes('snowLook:look,')){
+  walk=patch(walk,'snowLook:look,','snowLook:look,snowEdge:setEdge,snowClearEdge:clearEdge,get snowLock(){return lock;},'+lockToggle)
+ }else{
+  walk=patch(walk,'get stop(){','get terrain(){return step;},snowLook:look,snowEdge:setEdge,snowClearEdge:clearEdge,get snowLock(){return lock;},'+lockToggle+'get stop(){')
+ }
  let garden=modules['garden.js']
  garden=patch(garden,'const key=String(window.quyuanMid)',"const key=String(group.userData.fellVersion||0)+'_'+String(window.quyuanMid)")
  garden=patch(garden,'for(const row of rows){',"for(const row of rows){if(group.userData.felled?.has(row.x+'_'+row.z))continue;")
@@ -129,7 +141,8 @@ exports.walking=function(walk,modules){
  return walk
 }
 exports.terrain=function(src){
- return patch(src,' const fn=(x,z,y,motion)=>{',' const baseStep=(x,z,y,motion)=>{')
-    .replace(' fn.bed=base.bed',' const fn=(x,z,y,motion)=>{const floor=baseStep(x,z,y,motion);return fn.ice?fn.ice(x,z,y,floor,motion):floor};fn.raw=baseStep;fn.bed=base.bed')
-    .replace('if(y>root-1.65&&y<root+3.4','if(!fn.ice?.felled?.(u,v)&&y>root-1.65&&y<root+3.4')
+ let out=patch(src,' const fn=(x,z,y,motion)=>{',' const baseStep=(x,z,y,motion)=>{')
+ out=patch(out,' fn.bed=base.bed',' const fn=(x,z,y,motion)=>{const floor=baseStep(x,z,y,motion);return fn.ice?fn.ice(x,z,y,floor,motion):floor};fn.raw=baseStep;fn.bed=base.bed')
+ out=patch(out,'if(y>root-1.65&&y<root+3.4','if(!fn.ice?.felled?.(u,v)&&y>root-1.65&&y<root+3.4')
+ return out
 }

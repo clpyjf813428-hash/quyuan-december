@@ -128,6 +128,10 @@ export function excavation(walk,spots,root){
   const current=motion&&pitAt(motion.fromX,motion.fromZ,y)
   if(current){
    if(inSlab(current,x,z))return descend(x,z,bed(current,x,z))
+   const target=pitAt(x,z,y)
+   if(target)return descend(x,z,bed(target,x,z))
+   const drop=descend(x,z,y)
+   if(finite(drop)&&drop<y-.12)return drop
    // A vertical shaft can have several aligned walls. Find the first
    // surviving ledge across the lip, even if every lower layer was excavated.
    let top=current
@@ -143,9 +147,18 @@ export function excavation(walk,spots,root){
    }
   }
   const next=pitAt(x,z,y)
-  if(next&&!finite(base))return descend(x,z,bed(next,x,z))
+  if(next&&(!finite(base)||Math.abs(base-y)>.25))return descend(x,z,bed(next,x,z))
   if(!finite(base))return base
   return descend(x,z,base)
+ }
+ function findSurface(x,z,from){
+  const direct=raw(x,z,from)
+  if(finite(direct)&&Math.abs(direct-from)<.46)return direct
+  for(let probe=from+.35;probe<=from+6.5;probe+=.35){
+   const h=raw(x,z,probe)
+   if(finite(h)&&h>=from-.15&&h<=probe+.46)return h
+  }
+  return NaN
  }
  // Destruction above an unmodelled void has no floor to land on. Keep the
  // opening, but route the walker back to a real, undamaged nearby ledge.
@@ -159,11 +172,21 @@ export function excavation(walk,spots,root){
    walk.studyGoto([u,v,h,yaw,restore?-.24:Math.max(-.68,Math.min(.4,pitch))],false)
    return true
   }
+  const surfaceY=findSurface(x,z,y)
+  if(restore&&finite(surfaceY)&&dest(x,z,surfaceY))return
   if(restore&&dest(x,z,y))return
   const levels=[y]
+  if(finite(surfaceY))levels.push(surfaceY)
   for(const p of spots)if(p.pit&&inSlab(p,x,z,.3))levels.push(ordinate(p,x,z))
   for(const h of levels.sort((a,b)=>b-a)){
    for(let r=.32;r<5.7;r+=.215)for(let j=0;j<18;j++){
+    const a=yaw+Math.PI*.111111*j
+    if(dest(x-r*Math.sin(a),z+r*Math.cos(a),h))return
+   }
+  }
+  for(const stepUp of [.9,1.8,2.7,3.6,4.5]){
+   const h=y+stepUp
+   for(let r=.32;r<5.7;r+=.32)for(let j=0;j<18;j++){
     const a=yaw+Math.PI*.111111*j
     if(dest(x-r*Math.sin(a),z+r*Math.cos(a),h))return
    }
@@ -175,19 +198,30 @@ export function excavation(walk,spots,root){
   const [x,z,y,yaw,pitch]=walk.view
   const wet=removed.find(p=>finite(p.water)&&Math.abs(p.water-y-2.58)<.08&&inSlab(p,x,z,.025))
   if(wet){rescue(x,z,ordinate(wet,x,z),true);return}
-  let target=y
+  let target=y,touched=false
   // Restoring the mouth of a shaft must not entomb someone at its bottom.
-  const all=removed.concat(spots)
+  const all=removed.concat(spots),removedSet=new Set(removed),seen=new Set()
   for(let i=0;i<16;i++){
-   const p=all.find(p=>p.pit&&inSlab(p,x,z,.03)&&Math.abs(bed(p,x,z)-target)<.28)
+   const p=all.find(q=>q.pit&&!seen.has(q)&&inSlab(q,x,z,.06)&&Math.abs(bed(q,x,z)-target)<.28)
    if(!p)break
+   seen.add(p)
+   if(removedSet.has(p))touched=true
    target=ordinate(p,x,z)
   }
-  if(target>y+.12){
-   const h=raw(x,z,target)
-   const next=descend(x,z,finite(h)&&Math.abs(h-target)<.46?h:target)
-   if(finite(next)&&Math.abs(next-y)>.05)walk.studyGoto([x,z,next,yaw,pitch],false)
+  const standingRaw=raw(x,z,y)
+  const stranded=!pitAt(x,z,y)&&!(finite(standingRaw)&&Math.abs(standingRaw-y)<.46)
+  if(!touched&&(!stranded||!removed.some(p=>p.slab&&Math.hypot(p.hit.x-x,p.hit.z-z)<3.5&&Math.abs(p.hit.y-y)<4.5)))return
+  const ground=findSurface(x,z,target)
+  if(finite(ground)){
+   const next=descend(x,z,ground)
+   const nextRaw=finite(next)?raw(x,z,next):NaN
+   const valid=finite(next)&&(!!pitAt(x,z,next)||(finite(nextRaw)&&Math.abs(nextRaw-next)<.46))
+   if(valid){
+    if(Math.abs(next-y)>.05)walk.studyGoto([x,z,next,yaw,pitch],false)
+    return
+   }
   }
+  rescue(x,z,finite(ground)?ground:target,true)
  }
  function covered(x,z,y){
   return spots.some(p=>p.slab&&p.broken&&Math.abs(p.hit.y-y)<1.45&&close(p,x,z,y))

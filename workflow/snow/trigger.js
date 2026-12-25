@@ -23,6 +23,7 @@ export function trigger({canvas,walk,fire,mode,hud,aim,center,ready,release,laun
  }
  function stop(immediate=false){
   const prev=held
+  if(prev)prev.locked=false
   held=null
   clearTimeout(linger)
   hud.classList.remove('spraying')
@@ -38,7 +39,7 @@ export function trigger({canvas,walk,fire,mode,hud,aim,center,ready,release,laun
  }
  function tick(now){
   if(!held)return
-  if(!ready()||now-nextAt>620){stop(true);return}
+  if(!ready()||(held.locked&&!locked())||now-nextAt>620){stop(true);return}
   if(now>=nextAt){
    // The next shot samples the current aim. Never replay queued pointer moves.
    nextAt=Math.max(nextAt+period,now+period*.55)
@@ -76,7 +77,8 @@ export function trigger({canvas,walk,fire,mode,hud,aim,center,ready,release,laun
  function move(e){
   if(held?.id!==e.pointerId)return
   if(e.pointerType==='mouse'&&!(e.buttons&1)){stop();return}
-  if(held.locked||locked()){center();return}
+  if(held.locked&&!locked()){stop(true);return}
+  if(locked()){center();return}
   e.stopImmediatePropagation()
   const dx=e.clientX-held.x,dy=e.clientY-held.y
   if(!held.turned&&Math.hypot(e.clientX-held.sx,e.clientY-held.sy)>3)held.turned=true

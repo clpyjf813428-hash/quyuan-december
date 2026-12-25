@@ -37,6 +37,7 @@ export function lakeRescue({walk,modelRoot,scene,walls,cancel,reset,tone,notice,
  }
  function arrive(x,z,now){
   start=now;under=true
+  if(document.pointerLockElement)try{document.exitPointerLock?.()}catch{}
   // From below, expose the underside of the bridge. The water surface
   // goes back immediately on leaving, including a reset or a station jump.
   modelRoot.traverseVisible(m=>{
@@ -59,6 +60,7 @@ export function lakeRescue({walk,modelRoot,scene,walls,cancel,reset,tone,notice,
    current=hit;previous=now;air=capacity;lastTick=capacity
    yaw=a;tilt=b;ease=0
    cancel()
+   if(document.pointerLockElement)try{document.exitPointerLock?.()}catch{}
    hud.classList.add('swimming')
    $('snowNotice').hidden=true
   }

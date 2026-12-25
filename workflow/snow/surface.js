@@ -5,6 +5,7 @@ import {RoundedBoxGeometry} from './bricks.js'
 // All masks are expressed in metres in the local tangent plane. The reference
 // geometry is immutable, even if a wall is unloaded and streamed in a second time.
 const vec=(...a)=>new T.Vector3(...a),cell=.397,half=cell/2,range=2400
+const MAX_SPOTS=96,EVICT_TO=80,EXPIRE_BATCH_MS=450
 const clamp=T.MathUtils.clamp
 const hash=(x,y)=>x*16000+y
 
@@ -173,7 +174,7 @@ function makeBlocks(p){
  group.name='SnowBricks'
  return group
 }
-function discard(g){if(!g)return;g.removeFromParent();g.traverse(m=>{if(m.isInstancedMesh)m.dispose();else if(m.isMesh)m.geometry.dispose()})}
+function discard(g){if(!g)return;g.removeFromParent();g.traverse(m=>{if(m.isInstancedMesh)m.dispose();else if(m.isMesh&&m.geometry)m.geometry.dispose()})}
 
 function normalAt(hit){
  const n=hit.face.normal.clone()
@@ -218,7 +219,7 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   revision++;hotRay=null;invalidate()
  }
  const skipBase=['c','lib','e','s','hotel','no1']
- let id=0,alarm,updating=false,revision=0,hotRay=null
+ let id=0,alarm,updating=false,revision=0,hotRay=null,lastExpire=0
  const getRoot=k=>k.startsWith('Court_')?modelRoot.getObjectByName(k):assets.get(k)
  const nodesFor=(key,root)=>{
    if(!root)return []
@@ -236,7 +237,31 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
  }
  function next(){
   clearTimeout(alarm)
-  if(spots.length)alarm=setTimeout(()=>expire(false),Math.max(2,Math.min(...spots.map(a=>a.until))-tick()+1))
+  if(spots.length){
+   const soonest=Math.min(...spots.map(a=>a.until))
+   alarm=setTimeout(()=>expire(false),Math.max(EXPIRE_BATCH_MS,soonest-tick()+EXPIRE_BATCH_MS))
+  }
+ }
+ function prune(){
+  if(spots.length<=MAX_SPOTS)return
+  const excess=spots.length-EVICT_TO
+  const activeWet=walk.active?earth.wetAt(walk.view[0],walk.view[1],walk.view[2]):null
+  const candidates=[]
+  for(let i=0;i<spots.length-1;i++){
+   const p=spots[i]
+   if(p!==activeWet)candidates.push(p)
+  }
+  candidates.sort((a,b)=>a.until-b.until)
+  const evict=candidates.slice(0,excess)
+  if(!evict.length)return
+  const set=new Set(evict)
+  for(let i=spots.length-1;i>=0;i--)if(set.has(spots[i]))spots.splice(i,1)
+  cuts.remove(evict)
+  for(const p of evict)discard(p.view)
+  if(evict.some(p=>p.tree))trees()
+  revision++;hotRay=null;renderer.shadowMap.needsUpdate=true
+  earth.recover(evict)
+  clearBody(evict)
  }
  function clearBody(removed){
   if(!walk.active||!removed.length||walk.studySit)return
@@ -271,11 +296,12 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
     let p=spots[i]
     if(!all&&p.until>now)continue
     removed.push(p)
-    discard(p.view)
     spots.splice(i,1)
    }
    if(removed.length){
+     lastExpire=now
      cuts.remove(removed)
+     for(const p of removed)discard(p.view)
      if(removed.some(p=>p.tree))trees()
      revision++;hotRay=null;renderer.shadowMap.needsUpdate=true
      earth.recover(removed)
@@ -290,7 +316,8 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
  // hidden targets, carving or an expiring wall invalidate the ray. Brick hits
  // are always recomputed, even when several balls share one trajectory.
  function pick(camera,ndc,rapid=false){
-  if(spots.some(p=>p.until<=tick()))expire(false)
+  const now=tick()
+  if(now-lastExpire>=EXPIRE_BATCH_MS&&spots.some(p=>p.until<=now))expire(false)
   camera.updateMatrixWorld()
   const r=new T.Raycaster();r.setFromCamera(ndc,camera);r.far=range
   const fixed=staticHit(r,rapid),when=revision
@@ -409,7 +436,7 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
    p.extend={...a,p:centre}
   }
   p.view=makeBlocks(p);scene.add(p.view);spots.push(p)
-  next();invalidate();return p
+  prune();next();invalidate();return p
  }
  function apply(hit){
   if(hit.blocked)return null
@@ -443,7 +470,7 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   const root=getRoot(hit.key)
   if(!visible(hit.key,root))return coat(hit,now)
   const key=hit.key
-  let s=spots.find(a=>!a.overlay&&a.key===key&&Math.abs(a.plane.n.dot(hit.normal))>.9996&&Math.abs(project(a.plane,hit.point)[2])<.031)?.plane
+  let s=spots.find(a=>!a.overlay&&a.key===key&&a.plane.n.dot(hit.normal)>.9996&&Math.abs(project(a.plane,hit.point)[2])<.031)?.plane
   if(!s)s=frame(hit.point,hit.normal)
   const nodes=nodesFor(key,root)
   const parts=imprint(s,nodes,spots,hit.point)
@@ -454,6 +481,7 @@ export function winterWalls({modelRoot,assets,scene,walk,renderer,invalidate,not
   p.view=makeBlocks(p)
   scene.add(p.view)
   spots.push(p)
+  prune()
   clearBody([p])
   next();invalidate();return p
  }
