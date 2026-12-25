@@ -15,7 +15,7 @@ footer{bottom:calc(21px + env(safe-area-inset-bottom));width:min(94%,660px);poin
 <header><a href="../" aria-label="首页" title="首页"><svg viewBox="0 0 24 24"><path d="m3 10 9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg></a><div><h1 id="name">曲园十二月</h1><div id="sub">建筑环览</div></div><button id="reset" type="button" aria-label="重置视角" title="重置视角"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 .6 6"/></svg></button></header>
 <div id="view" aria-label="可旋转的校园建筑"></div>
 <section id="notice" role="status"><div id="status">正在打开建筑馆</div><div id="bar"><div></div></div><button id="retry" type="button" onclick="location.reload()" hidden>重新打开</button></section>
-<footer><p id="usage">拖动旋转　·　双指缩放或平移</p><div id="buildings" aria-label="选择楼宇"></div><div class="more"><a href="../#gallery">看建筑图集</a><a href="../winter/#central" id="immersive">单栋漫游</a></div></footer>
+<footer><p id="usage">拖动旋转　·　双指缩放或平移</p><div id="buildings" aria-label="选择楼宇"></div><div class="more"><a href="../#gallery">看建筑图集</a><a href="../winter/#central" id="immersive">单栋漫游</a><a href="../LICENSING.md">许可</a><a href="license.txt">meshoptimizer</a><a href="../walk/LICENSE.txt">Three.js</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OSM</a></div></footer>
 <script>
 window.failed=function(){document.getElementById('notice').hidden=false;document.getElementById('status').textContent='未能加载三维画面，请换用系统浏览器，或直接看建筑图集。';document.getElementById('retry').hidden=false;document.getElementById('bar').hidden=true}
 if(!HTMLScriptElement.supports?.('importmap')||!window.DecompressionStream)window.failed()

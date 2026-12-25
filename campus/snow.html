@@ -731,7 +731,7 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 </style><script>
 /* Snow uses five matching 385 detail meshes. Keep other campus editions independent. */
 (()=>{
- const paths=new Map(Object.entries({"fine/arcade.bin": "snow-data/arcade-adc87d2afba0.bin", "fine/central.bin": "snow-data/central-728030ed7e43.bin", "fine/east.bin": "snow-data/east-988e02c3f1d5.bin", "fine/library.bin": "snow-data/library-eb795d27c1a9.bin", "fine/s.bin": "snow-data/s-e245a2ef0236.bin"}).map(([k,v])=>[new URL(k,location.href).pathname,new URL(v,location.href).href]));
+ const paths=new Map(Object.entries({"fine/arcade.bin": "fine/v385/arcade.bin", "fine/central.bin": "snow-data/central-728030ed7e43.bin", "fine/east.bin": "fine/v385/east.bin", "fine/library.bin": "fine/v385/library.bin", "fine/s.bin": "fine/v385/s.bin"}).map(([k,v])=>[new URL(k,location.href).pathname,new URL(v,location.href).href]));
  const original=window.fetch.bind(window);
  window.fetch=(request,options)=>{
   const u=new URL(request.url||request,location.href);
@@ -1047,7 +1047,7 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 
     <div id="scale" hidden><span></span><div></div></div>
 
-    <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="./map.html" target="_blank" rel="noopener">平面图</a></footer>
+    <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · <a href="./map.html" target="_blank" rel="noopener">平面图</a> · <a href="./credits.txt" target="_blank" rel="noopener noreferrer">署名</a> · <a href="../LICENSING.md" target="_blank" rel="noopener noreferrer">许可</a></footer>
 
     <section id="walkUI" hidden aria-label="第一人称校园漫步">
 

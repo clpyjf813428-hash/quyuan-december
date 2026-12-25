@@ -25,6 +25,8 @@
 | Iris Shaders | `1.7.6+mc1.20.1` | LGPL-3.0-only | https://github.com/IrisShaders/Iris |
 | Sodium | `0.5.13+mc1.20.1` | PolyForm Shield 1.0.0 | https://github.com/CaffeineMC/sodium-fabric |
 | Photon Shaders | `v1.4` | Photon Shaders License Agreement | 完整许可正文保留于 `photon_v1.4.zip/LICENSE` |
+| Xaero's Minimap (含 xaerolib 1.7.3) | `26.6.0` | All Rights Reserved（允许免费非盈利整合包按原样附带） | https://modrinth.com/mod/xaeros-minimap · https://www.curseforge.com/minecraft/mc-mods/xaeros-minimap |
+| Xaero's World Map (含 xaerolib 1.7.3) | `1.47.0` | All Rights Reserved（允许免费非盈利整合包按原样附带） | https://modrinth.com/mod/xaeros-world-map · https://www.curseforge.com/minecraft/mc-mods/xaeros-world-map |
 
 ## 常用传送命令
 
