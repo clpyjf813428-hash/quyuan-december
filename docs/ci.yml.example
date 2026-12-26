@@ -1,0 +1,115 @@
+name: Quyuan Site CI
+
+on:
+  push:
+    branches:
+      - main
+      - "fix/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Site Verification & Smoke Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Show tool versions
+        run: |
+          node --version
+          python3 --version
+
+      - name: Run 8-gate pre-release verifier
+        run: python3 -B workflow/verify_site.py
+
+      - name: Verify walk bridge patcher syntax & idempotency
+        run: |
+          python3 -B -m py_compile workflow/extras/patch_walk_bridge.py
+          output="$(python3 -B workflow/extras/patch_walk_bridge.py)"
+          echo "$output"
+          echo "$output" | grep -F "[SKIP]"
+          git diff --exit-code -- campus/walk-7727ab04059a.js
+
+      - name: Run duel/app/core.mjs Node smoke test
+        run: |
+          node --input-type=module <<'EOF'
+          import assert from 'node:assert/strict';
+          import { createDuel } from './duel/app/core.mjs';
+
+          const radius = 14;
+          const duelA = createDuel({ seed: 42, radius });
+          const duelB = createDuel({ seed: 42, radius });
+
+          const init = duelA.getState();
+          assert.equal(init.phase, 'fight', 'initial phase should be fight');
+          assert.equal(init.winner, null, 'initial winner should be null');
+          assert.equal(init.player.hp, 100, 'initial player HP should be 100');
+          assert.equal(init.bot.hp, 100, 'initial bot HP should be 100');
+          assert.equal(init.player.energy, 80, 'initial player energy should be 80');
+          assert.equal(init.remaining, 105, 'initial remaining time should be 105s');
+
+          const inputs = [
+            { dt: 0.1, input: { moveX: 0, moveZ: 1, actions: ['dash'] } },
+            { dt: 0.25, input: { moveX: 0.2, moveZ: 1, actions: ['attack'] } },
+            { dt: 0.3, input: { moveX: -0.3, moveZ: 0.8, actions: ['blue'] } },
+            { dt: 0.4, input: { moveX: 0, moveZ: 1, actions: ['red'] } },
+            { dt: 0.5, input: { moveX: 0.5, moveZ: 0.5, actions: ['domain'] } },
+          ];
+
+          let eventCount = 0;
+          for (const { dt, input } of inputs) {
+            const sA = duelA.step(dt, input);
+            const sB = duelB.step(dt, input);
+            assert.deepEqual(sA, sB, 'same seed and inputs must stay deterministic');
+            eventCount += sA.events.length;
+            for (const f of [sA.player, sA.bot]) {
+              assert.ok(Number.isFinite(f.x) && Number.isFinite(f.z), 'fighter position must be finite');
+              assert.ok(Math.hypot(f.x, f.z) <= radius + 1e-6, 'fighter must stay inside arena radius');
+              assert.ok(f.hp >= 0 && f.hp <= 100, 'HP must stay in [0, 100]');
+              assert.ok(f.energy >= 0 && f.energy <= 100, 'energy must stay in [0, 100]');
+            }
+          }
+          assert.ok(eventCount > 0, 'smoke sequence should emit combat events');
+
+          const resilient = duelA.step(Number.NaN, { moveX: Infinity, moveZ: -Infinity, actions: ['unknown'] });
+          assert.ok(Number.isFinite(resilient.player.x) && Number.isFinite(resilient.player.z), 'NaN dt must not corrupt state');
+
+          const resetState = duelA.reset();
+          assert.equal(resetState.time, 0, 'reset should zero elapsed time');
+          assert.equal(resetState.player.hp, 100, 'reset should restore player HP');
+          assert.equal(resetState.bot.hp, 100, 'reset should restore bot HP');
+          assert.equal(resetState.winner, null, 'reset should clear winner');
+
+          let endState = resetState;
+          for (let i = 0; i < 240 && endState.phase === 'fight'; i++) {
+            endState = duelA.step(0.5, { moveX: 0, moveZ: 1, actions: i % 3 === 0 ? ['attack'] : [] });
+          }
+          assert.equal(endState.phase, 'over', 'match should terminate within time limit');
+          assert.ok(['player', 'bot', 'draw'].includes(endState.winner), 'winner should be valid');
+
+          console.log(`[PASS] duel/app/core.mjs smoke test ok (events=${eventCount}, end=${endState.time.toFixed(2)}s, winner=${endState.winner})`);
+          EOF
