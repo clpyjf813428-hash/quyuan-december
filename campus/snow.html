@@ -12,15 +12,19 @@
 
   <meta property="og:type" content="website">
 
-  <meta property="og:title" content="我在曲园等你 · 漫步日照校区">
+  <meta property="og:title" content="曲园雪球派对 · 日照校区">
 
-  <meta property="og:description" content="从西门走过智慧桥，穿过银杏树阵，到湖边看天色渐暗。点开就能在三维曲园里走一走。">
+  <meta property="og:description" content="在三维曲阜师范大学日照校区打雪球、开连发机枪、去智慧桥看雪，支持单发与 360° 自由视角。">
 
-  <meta name="description" content="漫步曲阜师范大学日照校区，从西门出发经过智慧桥，沿林荫道来到日月广场。非官方三维校园作品。">
+  <meta property="og:image" content="../assets/snowball.webp">
+
+  <meta name="description" content="在三维曲阜师范大学日照校区打雪球，支持单发、连发机枪与 360° 自由视角，可随时复原场景。">
 
   <title>曲园雪球派对 · 日照校区</title>
 
   <link rel="icon" href="mark.svg">
+
+  <link rel="apple-touch-icon" href="mark.svg">
 
   <style>:root{--ink:#173732;--accent:#126759;--secondary:#697d78;--light:#eaf3ef;--line:rgba(19,64,55,.105);--gap:clamp(16px,2.15vw,34px);--width:284px;--btn:44px;color:var(--ink);font:14px/1.5 "Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;background:#dae5e7}
 
@@ -893,6 +897,13 @@ const paths=new Map(Object.entries({"fine/arcade.bin": "fine/v385/arcade.bin", "
 #partyHud.swimming :is(#snowBar,#deadline,#companion,#snowNotice,#reticle){display:none!important}
 @media(pointer:coarse){#swimBack kbd{display:none}}
 @media(max-height:440px){#breath{bottom:var(--safeBottom);padding:11px 14px;width:min(208px,50vw)}.breathTrack{margin:6px 0 10px}}
+#webglLost{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;background:rgba(13,30,38,.84);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fffcf5;text-align:center}
+.webgl-lost-card{max-width:400px;width:100%;padding:26px 24px;border-radius:18px;background:rgba(18,41,50,.94);border:1px solid rgba(255,255,255,.22);box-shadow:0 12px 40px rgba(0,0,0,.38)}
+.webgl-lost-card h2{font-size:20px;color:#ffdf9c;margin:0 0 10px;letter-spacing:.06em}
+.webgl-lost-card p{font-size:14px;line-height:1.68;color:#dce8e6;margin:0 0 18px}
+.webgl-lost-actions{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+#webglReload{background:#ffda91;color:#142c33;padding:10px 22px;border-radius:12px;font-size:14px;font-weight:700}
+#webglReload:hover{background:#ffe8b8}
 </style></head>
 
 <body>
@@ -1205,6 +1216,20 @@ const paths=new Map(Object.entries({"fine/arcade.bin": "fine/v385/arcade.bin", "
 
     </div>
 
+    <div id="webglLost" role="alert" aria-live="assertive" hidden>
+
+      <div class="webgl-lost-card">
+
+        <h2>三维画面暂时中断</h2>
+
+        <p>显卡上下文已重置（常见于移动设备显存不足或切换后台）。页面会自动尝试恢复，也可以点击下方按钮重新加载。</p>
+
+        <div class="webgl-lost-actions"><button id="webglReload" type="button">重新加载</button><a class="mapLink" href="./map.html">查看平面图</a></div>
+
+      </div>
+
+    </div>
+
   </main>
 
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><defs>
@@ -1252,6 +1277,40 @@ const paths=new Map(Object.entries({"fine/arcade.bin": "fine/v385/arcade.bin", "
     document.querySelectorAll('svg use').forEach(el => el.ownerSVGElement?.setAttribute('viewBox', '0 0 24 24'));
 
     document.getElementById('retry').onclick = () => location.reload();
+
+    {
+
+      const canvas = document.getElementById('scene');
+
+      const lostBox = document.getElementById('webglLost');
+
+      const reloadBtn = document.getElementById('webglReload');
+
+      if (reloadBtn) reloadBtn.onclick = () => location.reload();
+
+      if (canvas && lostBox) {
+
+        canvas.addEventListener('webglcontextlost', e => {
+
+          e.preventDefault();
+
+          if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+
+          lostBox.hidden = false;
+
+        }, false);
+
+        canvas.addEventListener('webglcontextrestored', () => {
+
+          lostBox.hidden = true;
+
+          window.dispatchEvent(new Event('resize'));
+
+        }, false);
+
+      }
+
+    }
 
     function loadFailed(message) {
 

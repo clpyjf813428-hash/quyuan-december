@@ -2,8 +2,15 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="dark"><title>单栋漫游｜曲阜师范大学日照校区</title>
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#222626">
+<meta name="description" content="单栋三维漫游曲阜师范大学日照校区：S 楼、E 楼、C 楼、图书馆与南区外廊楼，支持环看与步行切换。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="单栋漫游｜曲阜师范大学日照校区">
+<meta property="og:description" content="单栋三维漫游曲阜师范大学日照校区：S 楼、E 楼、C 楼、图书馆与南区外廊楼，支持环看与步行切换。">
+<meta property="og:image" content="../assets/central-c_plaza.webp">
+<title>单栋漫游｜曲阜师范大学日照校区</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%238a342b'/%3E%3Cpath fill='%23f7f1df' d='M5 5h16v5H10v4h17v13H11v-5h11v-4H5z'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="../mark.svg">
 <style>*{box-sizing:border-box}
 :root{font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;color:#fbf7ef;--pad:clamp(22px,3.4vw,70px);--rule:rgba(255,252,238,.27);--serif:"Source Han Serif SC","Songti SC","STSong","SimSun",serif;--glass:rgba(29,32,30,.49);--paper:#fff9e9}
 body,html,#stage{width:100%;height:100%;overflow:hidden;margin:0;user-select:none}
@@ -70,6 +77,15 @@ dialog{background:#fffbf2;color:#312e2b;border:0;width:min(89vw,460px);padding:3
 @media (max-width:760px){.tools #perf{min-width:49px;font-size:13px;padding:0 8px}.tools{gap:5px}header{grid-template-columns:auto 1fr auto}.connected .campus{justify-self:center}.connected .campus select{font-size:14px;max-width:35vw}}
 @media (max-width:390px){.tools #perf{min-width:44px;padding:0 5px}.connected .campus select{max-width:32vw;padding:6px;min-width:84px}}
 @media (max-width:355px){:root{--pad:9px}.connected .campus select{max-width:28vw;font-size:12px}.tools{gap:3px}}
+#webglLost{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:rgba(20,24,28,.86);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fbf7ef;text-align:center}
+#webglLost[hidden]{display:none}
+.webgl-lost-card{max-width:400px;width:100%;padding:26px 24px;border-radius:14px;background:rgba(30,35,38,.95);border:1px solid var(--rule);box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.webgl-lost-card h2{font-family:var(--serif);font-size:22px;color:#ffdfb0;margin:0 0 10px}
+.webgl-lost-card p{font-size:14px;line-height:1.72;color:#e6dfd4;margin:0 0 18px}
+.webgl-lost-actions{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+#webglReload{background:#ffda91;color:#1d2224;padding:10px 22px;border-radius:24px;font-size:14px;font-weight:600}
+#webglReload:hover{background:#ffe8b8}
+.webgl-lost-actions a{color:#ffdfb0;font-size:13px;text-decoration:underline;text-underline-offset:4px}
 </style>
 <script type="importmap">{"imports":{"three":"../walk/three-08fd7545d13d.js","orb":"../walk/orb-80efaadea4f8.js","loader":"../walk/loader-4531e53f1071.js","bgu":"../walk/bgu-c25b7930e570.js"}}</script>
 <link rel="stylesheet" href="../pace.css?v=1"><script defer src="../pace.js?v=1"></script></head>
@@ -116,6 +132,7 @@ dialog{background:#fffbf2;color:#312e2b;border:0;width:min(89vw,460px);padding:3
 <p class="credit">© OpenStreetMap contributors · ODbL<br>Poly Haven · CC0　/　Three.js · MIT<br><a href="../lite/" style="color:inherit">省流看单栋</a>　·　<a href="../campus/" style="color:inherit">全校漫步</a>　·　<a href="../" style="color:inherit">首页</a><br>独立建模习作，无校方背书。</p>
 </dialog>
 <div id="load"><div><svg><use href="#mark"/></svg><p id="loading">日照校区 · 正在打开三维模型</p><div class="track"><b></b></div><p id="problem" role="alert"></p><div class="escape"><a href="../">← 返回首页</a> · <a id="retryview" href="../lite/">单栋看楼</a> · <a href="../#gallery">看图集</a></div></div></div>
+<div id="webglLost" role="alert" aria-live="assertive" hidden><div class="webgl-lost-card"><h2>三维画面暂时中断</h2><p>显卡上下文已重置（常见于移动设备显存不足或切换后台）。页面会自动尝试恢复，也可以点击下方按钮重新加载。</p><div class="webgl-lost-actions"><button id="webglReload" type="button">重新加载</button><a href="../lite/">省流单栋看楼</a></div></div></div>
 <noscript>请启用 JavaScript，并使用支持 WebGL 2 的现代浏览器。</noscript>
 <!-- Three.js MIT / ../walk/LICENSE.txt · meshoptimizer / ../lite/license.txt -->
 <script>if(!HTMLScriptElement.supports?.('importmap')||!window.DecompressionStream)document.querySelector('#problem').textContent='当前浏览器版本较旧（苹果设备需 iOS / Safari 16.4 及以上），请升级或换用系统浏览器，也可直接看图集。'</script>
@@ -744,7 +761,27 @@ function makeScene(){
  renderer.shadowMap.autoUpdate=false
  renderer.outputColorSpace=T.SRGBColorSpace
  stage.append(renderer.domElement)
- renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();error(new Error('显卡资源不足，关闭占用显存的应用后重新打开即可。'))})
+ const lostBox=$('#webglLost')
+ const reloadBtn=$('#webglReload')
+ if(reloadBtn)reloadBtn.onclick=()=>location.reload()
+ renderer.domElement.addEventListener('webglcontextlost',e=>{
+   e.preventDefault()
+   contextLost=true
+   if(frame){cancelAnimationFrame(frame);frame=0}
+   if(lostBox)lostBox.hidden=false
+ },false)
+ renderer.domElement.addEventListener('webglcontextrestored',()=>{
+   contextLost=false
+   if(lostBox)lostBox.hidden=true
+   if(renderer?.getContext?.()?.isContextLost?.()){location.reload();return}
+   if(sun?.shadow){
+     sun.shadow.map?.dispose();sun.shadow.map=null
+     sun.shadow.mapPass?.dispose();sun.shadow.mapPass=null
+   }
+   contact?.release?.()
+   if(renderer)renderer.shadowMap.needsUpdate=true
+   resize()
+ },false)
  scene=new T.Scene()
  camera=new T.PerspectiveCamera(42,1,.16,2100)
  camera.position.set(0,9,-120);camera.lookAt(0,5,0);camera.rotation.order='YXZ'
@@ -1285,10 +1322,11 @@ function map(){
 
 
 
-let then=0,restingRatio=1,slow=0,adjust=0
-function draw(){if(!frame)frame=requestAnimationFrame(paint)}
+let then=0,restingRatio=1,slow=0,adjust=0,contextLost=false
+function draw(){if(!frame&&!contextLost)frame=requestAnimationFrame(paint)}
 function paint(t){
  frame=0
+ if(contextLost)return
  const dt=clip((t-then)*.001,.004,.088);then=t
  const active=walking?drive(dt):orbit.update()
  if(balanced&&walking&&active){
