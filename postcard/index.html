@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11272e">
+<meta name="description" content="曲园冬日明信片与纪念票工坊：精选曲阜师范大学日照校区实景，一键生成明信片、纪念车票、海风拍立得与竖版封面高清 PNG。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="曲园冬日明信片 · 纪念票工坊 — 曲园十二月">
+<meta property="og:description" content="在曲园日照吹过十二月的海风。支持 10 处校园实景与本地照片，4 款纪念版式与胶片滤镜，本地零上传生成高清 PNG。">
+<meta property="og:image" content="../assets/december-cover.webp">
+<title>曲园冬日明信片 · 纪念票工坊 — 曲园十二月</title>
+<link rel="icon" href="../mark.svg">
+<link rel="apple-touch-icon" href="../mark.svg">
+<style>
+@font-face{font-family:Quyuan;src:url(../assets/quyuan.woff2) format("woff2");font-display:swap}
+:root{--ivory:#f8f3e8;--gold:#ffda91;--red:#9c3b2f;--mist:#d8e5e8;--muted:#93adb5;--line:rgba(255,218,145,.18);--g1:rgba(255,218,145,.14);--g3:rgba(255,218,145,.42);--w1:rgba(255,255,255,.11);--sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;--serif:"Songti SC","STSong","Noto Serif CJK SC","SimSun",Georgia,serif;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{font:15px/1.55 var(--sans);color:var(--ivory);background:radial-gradient(ellipse 75% 55% at 15% 0%,rgba(255,218,145,.11),transparent 62%),radial-gradient(ellipse 65% 55% at 88% 12%,rgba(93,166,184,.13),transparent 60%),linear-gradient(170deg,#11272e 0%,#0b1a20 56%,#091418 100%);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-font-smoothing:antialiased}
+a,button,input,textarea,label{font:inherit;color:inherit}a{text-decoration:none}button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+:is(a,button,input,textarea):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+svg{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px clamp(14px,3vw,36px);background:rgba(11,26,32,.78);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.brand,.brand-t,.topnav,.stage-head,.sec-head,.sec-t,.upload-row,.range-row,.sheet-head,.sheet-actions{display:flex;align-items:center}
+.brand{gap:10px;min-width:0}.brand img{width:30px;height:30px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.brand-t{align-items:baseline;gap:8px;min-width:0}.brand-t strong{font:400 clamp(20px,2.4vw,26px)/1.1 Quyuan,var(--serif);white-space:nowrap}
+.seal{display:inline-flex;align-items:center;font:600 11px/1 var(--serif);letter-spacing:.12em;color:#fff7e8;background:var(--red);padding:4px 6px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(255,244,225,.55);white-space:nowrap}
+.brand-sub,.stage-hint,.sec-meta{font-size:12px;color:var(--muted)}.brand-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topnav{gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.topnav a{display:inline-flex;align-items:center;padding:7px 13px;border-radius:999px;font-size:13px;font-weight:600;color:var(--mist);border:1px solid var(--w1);background:rgba(255,255,255,.04);transition:.18s}
+.topnav a:hover{background:var(--g1);color:var(--gold);border-color:var(--g3)}
+.studio{max-width:1460px;margin:0 auto;padding:clamp(14px,2.4vw,26px) clamp(14px,3vw,36px) 40px;display:grid;grid-template-columns:minmax(0,1.22fr) minmax(320px,430px);gap:clamp(16px,2.4vw,26px);align-items:start}
+.stage-col{position:sticky;top:72px}
+.stage-card{border-radius:20px;padding:clamp(14px,2vw,22px);background:radial-gradient(circle at 1px 1px,rgba(255,218,145,.07) 1px,transparent 0) 0 0/22px 22px,linear-gradient(155deg,rgba(20,46,55,.86),rgba(10,23,29,.92));border:1px solid var(--line);box-shadow:0 22px 56px rgba(3,11,15,.48);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.stage-head{justify-content:space-between;gap:10px;margin-bottom:13px;flex-wrap:wrap}
+.stage-badge{font-size:12px;font-weight:600;color:var(--gold);background:rgba(255,218,145,.1);border:1px solid rgba(255,218,145,.28);padding:5px 12px;border-radius:999px}
+.canvas-wrap{display:flex;align-items:center;justify-content:center;min-height:clamp(250px,46vh,540px);max-height:min(68vh,660px);border-radius:14px;overflow:hidden;position:relative;background:rgba(5,13,17,.45);padding:clamp(8px,1.5vw,16px)}
+#previewCanvas{display:block;max-width:100%;max-height:min(64vh,620px);width:auto;height:auto;border-radius:8px;box-shadow:0 18px 46px rgba(0,0,0,.55)}
+.canvas-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(11,26,32,.62);color:var(--gold);font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}.canvas-loading.show{opacity:1}
+.actions{display:grid;grid-template-columns:1.3fr 1fr auto;gap:10px;margin-top:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 16px;border-radius:12px;font-weight:700;font-size:14px;letter-spacing:.03em;transition:.16s}.btn:active{transform:translateY(1px)}
+.btn-gold{background:linear-gradient(135deg,#ffe2a4,#f0be6a);color:#13252c;box-shadow:0 8px 24px rgba(255,218,145,.24)}.btn-gold:hover{background:linear-gradient(135deg,#ffebb9,#f7cb7c)}
+.btn-glass{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18)}.btn-glass:hover{background:rgba(255,255,255,.13);border-color:var(--g3)}
+.btn-red{background:var(--red);color:#fff8ec;border:1px solid rgba(255,218,145,.25);padding:0 14px}.btn-red:hover{background:#b8493a}
+.panel-col{display:flex;flex-direction:column;gap:13px}
+.section{background:rgba(17,39,46,.76);border:1px solid var(--line);border-radius:18px;padding:15px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 12px 32px rgba(3,10,14,.28)}
+.sec-head{justify-content:space-between;gap:8px;margin-bottom:11px}
+.sec-t{gap:8px;font-size:14px;font-weight:700;letter-spacing:.05em;color:var(--gold)}.sec-t i{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;font:700 11px/1 var(--sans);background:var(--g1);color:var(--gold)}
+.tpl-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.tpl-btn{display:flex;align-items:center;gap:9px;text-align:left;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--w1);transition:.16s}
+.tpl-btn:hover,.grade-btn:hover{border-color:var(--g3);background:rgba(255,255,255,.08)}
+.tpl-btn[aria-pressed="true"],.grade-btn[aria-pressed="true"]{background:var(--g1);border-color:var(--gold);color:var(--gold)}
+.tpl-icon{width:30px;height:30px;border-radius:7px;flex:none;display:grid;place-items:center;background:rgba(11,26,32,.65);border:1px solid rgba(255,218,145,.25);color:var(--gold)}
+.tpl-btn b{display:block;font-size:13px;color:var(--ivory)}.tpl-btn small{display:block;font-size:11px;color:var(--muted);margin-top:1px}
+.scene-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.scene-btn{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:4/3;border:2px solid transparent;background:#09151a;transition:border-color .14s}
+.scene-btn img{width:100%;height:100%;object-fit:cover;display:block;opacity:.88;transition:.2s}
+.scene-btn span{position:absolute;inset:auto 0 0 0;padding:12px 4px 4px;font-size:10px;line-height:1.15;font-weight:600;color:#fff;text-align:center;background:linear-gradient(to top,rgba(7,17,22,.92),transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scene-btn:hover img{opacity:1;transform:scale(1.06)}.scene-btn[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,218,145,.25)}.scene-btn[aria-pressed="true"] img{opacity:1}
+.upload-row{gap:8px;margin-top:10px;flex-wrap:wrap}
+.upload-label{display:inline-flex;align-items:center;gap:7px;cursor:pointer;padding:8px 13px;border-radius:10px;font-size:13px;font-weight:600;background:rgba(255,255,255,.06);border:1px dashed var(--g3);color:var(--gold);transition:.16s}.upload-label:hover{background:var(--g1)}
+#localFile{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.upload-note{font-size:11px;color:var(--muted);flex:1;min-width:120px}
+.reset-photo{display:none;font-size:12px;color:#ffd0c8;padding:5px 10px;border-radius:8px;background:rgba(156,59,47,.32);border:1px solid rgba(255,175,163,.3)}.reset-photo.show{display:inline-flex}
+.range-row{gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.range-row label{font-size:12px;color:var(--mist);white-space:nowrap}.range-row input{flex:1;accent-color:var(--gold);cursor:pointer}.range-val{font-size:12px;color:var(--gold);min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
+.grade-row{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.grade-btn{padding:8px 6px;border-radius:10px;font-size:12px;font-weight:600;text-align:center;background:rgba(255,255,255,.04);border:1px solid var(--w1);color:var(--mist);transition:.16s}
+.swatch{display:block;height:6px;border-radius:99px;margin-bottom:6px}
+.sw-winter{background:linear-gradient(90deg,#7db1c6,#dcecf2,#b59a7b)}.sw-warm{background:linear-gradient(90deg,#c97d42,#ffda91,#f7ebd2)}.sw-sea{background:linear-gradient(90deg,#184659,#5ca5ba,#cce9f0)}.sw-silver{background:linear-gradient(90deg,#2a2826,#8d8880,#ece6dc)}
+.quote-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:11px}
+.chip{font-size:12px;line-height:1.35;padding:6px 10px;border-radius:9px;text-align:left;background:rgba(255,255,255,.05);border:1px solid var(--w1);color:var(--mist);transition:.15s}.chip:hover{background:var(--g1);border-color:var(--g3);color:var(--ivory)}.chip.active{background:rgba(156,59,47,.32);border-color:rgba(255,218,145,.5);color:var(--ivory)}
+.fields{display:grid;gap:9px}.field-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.field :is(input,textarea){width:100%;padding:9px 11px;border-radius:10px;font-size:13px;background:rgba(6,16,21,.68);border:1px solid rgba(255,255,255,.14);color:var(--ivory)}.field :is(input,textarea):focus{border-color:var(--gold);outline:none}.field textarea{resize:vertical;min-height:64px;line-height:1.5}
+#toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));z-index:60;transform:translate(-50%,16px);opacity:0;pointer-events:none;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:600;background:rgba(15,35,42,.94);color:var(--gold);border:1px solid rgba(255,218,145,.38);box-shadow:0 12px 32px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);transition:.22s}#toast.show{opacity:1;transform:translate(-50%,0)}
+dialog#saveSheet{width:min(94vw,540px);max-height:90svh;padding:0;border-radius:20px;background:#10232a;color:var(--ivory);border:1px solid rgba(255,218,145,.28);box-shadow:0 28px 80px rgba(0,0,0,.68);overflow:hidden}
+dialog#saveSheet::backdrop{background:rgba(4,12,16,.76);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sheet-head{justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}.sheet-head h2{margin:0;font-size:16px;color:var(--gold)}
+.sheet-close{width:34px;height:34px;border-radius:999px;display:grid;place-items:center;background:rgba(255,255,255,.08)}.sheet-close:hover{background:rgba(255,218,145,.2);color:var(--gold)}
+.sheet-body{padding:16px 18px 20px;overflow:auto;max-height:calc(90svh - 62px);text-align:center}
+#saveImg{display:block;max-width:100%;max-height:58svh;width:auto;height:auto;margin:0 auto;border-radius:10px;box-shadow:0 14px 36px rgba(0,0,0,.48);-webkit-touch-callout:default;user-select:auto}
+.sheet-tip{margin:14px 0 12px;padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.55;background:rgba(255,218,145,.1);border:1px solid rgba(255,218,145,.25)}.sheet-tip b{color:var(--gold)}
+.sheet-actions{gap:10px;justify-content:center;flex-wrap:wrap}
+@media(max-width:960px){.studio{grid-template-columns:1fr;padding-top:12px}.stage-col{position:static}.canvas-wrap{min-height:240px;max-height:54svh}#previewCanvas{max-height:50svh}}
+@media(max-width:560px){.brand-sub{display:none}.topnav a{padding:6px 10px;font-size:12px}.actions{grid-template-columns:1fr 1fr}.btn-red{grid-column:span 2}.scene-grid{gap:5px}.field-2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../" aria-label="返回曲园十二月首页"><img src="../mark.svg" width="30" height="30" alt=""><div class="brand-t"><strong>曲园十二月</strong><span class="seal">工坊</span><span class="brand-sub">冬日明信片 · 纪念票</span></div></a>
+  <nav class="topnav" aria-label="站点导航"><a href="../">首页</a><a href="../campus/">3D 漫游</a><a href="../study/">自习室</a></nav>
+</header>
+<main class="studio">
+  <section class="stage-col" aria-label="实时画布预览">
+    <div class="stage-card">
+      <div class="stage-head"><span class="stage-badge" id="specBadge">冬日明信片 · 1500×1000 (3:2)</span><span class="stage-hint">本地 Canvas 实时绘制 · 零上传</span></div>
+      <div class="canvas-wrap"><canvas id="previewCanvas" width="1500" height="1000" aria-label="曲园冬日纪念图预览"></canvas><div class="canvas-loading" id="canvasLoading">正在显影校园实景…</div></div>
+      <div class="actions">
+        <button class="btn btn-gold" id="btnDownload" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>下载高清 PNG</span></button>
+        <button class="btn btn-glass" id="btnSaveSheet" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 17h6"/></svg><span>长按保存 / 微信</span></button>
+        <button class="btn btn-red" id="btnShuffle" type="button" title="随机切换实景、滤镜与诗笺"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><span>随机灵感</span></button>
+      </div>
+    </div>
+  </section>
+  <aside class="panel-col" aria-label="纪念图定制面板">
+    <section class="section">
+      <div class="sec-head"><div class="sec-t"><i>1</i><span>选择版式模板</span></div><span class="sec-meta">4 款精选构图</span></div>
+      <div class="tpl-grid" role="group" aria-label="版式模板">
+        <button class="tpl-btn" type="button" data-tpl="postcard" aria-pressed="true"><span class="tpl-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="17" cy="10" r="2"/><path d="M6 15h8"/></svg></span><span><b>冬日明信片</b><small>3:2 · 邮戳落款</small></span></button>
+        <button class="tpl-btn" type="button" data-tpl="ticket" aria-pressed="false"><span class="tpl-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 1 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 1 0 0-4Z"/><path d="M15 6v12"/></svg></span><span><b>曲园纪念车票</b><small>16:9 · 烫金票根</small></span></button>
+        <button class="tpl-btn" type="button" data-tpl="polaroid" aria-pressed="false"><span class="tpl-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1.5"/><rect x="7.5" y="5.5" width="9" height="9"/><path d="M8.5 18h7"/></svg></span><span><b>海风拍立得</b><small>4:5 · 胶片手写</small></span></button>
+        <button class="tpl-btn" type="button" data-tpl="story" aria-pressed="false"><span class="tpl-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M9 15h6M9 18h4"/></svg></span><span><b>竖版封面</b><small>9:16 · 抖音/朋友圈</small></span></button>
+      </div>
+    </section>
+    <section class="section">
+      <div class="sec-head"><div class="sec-t"><i>2</i><span>校园实景 · 本地照片</span></div><span class="sec-meta" id="sceneLabel">图书馆东立面</span></div>
+      <div class="scene-grid" id="sceneGrid" role="group" aria-label="10 处校园实景"></div>
+      <div class="upload-row">
+        <label class="upload-label" for="localFile"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg><span>上传本地照片</span></label>
+        <input id="localFile" type="file" accept="image/*">
+        <button class="reset-photo" id="btnResetPhoto" type="button">恢复校园实景</button>
+        <span class="upload-note" id="uploadNote">纯本地绘制，绝不上传服务器</span>
+      </div>
+      <div class="range-row"><label for="cropOffset">构图焦点</label><input id="cropOffset" type="range" min="-100" max="100" value="0"><span class="range-val" id="cropVal">居中</span></div>
+    </section>
+    <section class="section">
+      <div class="sec-head"><div class="sec-t"><i>3</i><span>胶片色调</span></div><span class="sec-meta">4 款冬日调色</span></div>
+      <div class="grade-row" role="group" aria-label="胶片滤镜">
+        <button class="grade-btn" type="button" data-grade="winter" aria-pressed="true"><span class="swatch sw-winter"></span>原色冬日</button>
+        <button class="grade-btn" type="button" data-grade="warm" aria-pressed="false"><span class="swatch sw-warm"></span>暖阳胶片</button>
+        <button class="grade-btn" type="button" data-grade="sea" aria-pressed="false"><span class="swatch sw-sea"></span>海风蓝调</button>
+        <button class="grade-btn" type="button" data-grade="silver" aria-pressed="false"><span class="swatch sw-silver"></span>复古银盐</button>
+      </div>
+    </section>
+    <section class="section">
+      <div class="sec-head"><div class="sec-t"><i>4</i><span>曲园诗笺与落款</span></div><span class="sec-meta">点选灵感或自由改写</span></div>
+      <div class="quote-chips" id="quoteChips" role="group" aria-label="曲园寄语预设"></div>
+      <div class="fields">
+        <div class="field"><label for="inputTitle">标题</label><input id="inputTitle" type="text" maxlength="28" value="曲园十二月 · 日照冬景"></div>
+        <div class="field"><label for="inputQuote">寄语（支持换行）</label><textarea id="inputQuote" maxlength="90">我在曲园日照，吹过十二月的海风。</textarea></div>
+        <div class="field-2">
+          <div class="field"><label for="inputAuthor">院系 / 署名</label><input id="inputAuthor" type="text" maxlength="22" value="曲阜师大 · 追风少年" placeholder="如：计算机学院 · 芝麻冰"></div>
+          <div class="field"><label for="inputDate">日期印记</label><input id="inputDate" type="text" maxlength="16" value=""></div>
+        </div>
+      </div>
+    </section>
+  </aside>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="saveSheet" aria-labelledby="saveSheetTitle">
+  <div class="sheet-head"><h2 id="saveSheetTitle">高清纪念图已显影</h2><button class="sheet-close" id="btnCloseSheet" type="button" aria-label="关闭弹窗"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sheet-body"><img id="saveImg" alt="生成的曲园高清纪念图"><p class="sheet-tip"><b>苹果 / 微信内请长按图片保存相册</b><br>也可直接分享到抖音、朋友圈或 QQ 空间。</p><div class="sheet-actions"><button class="btn btn-gold" id="btnSheetDownload" type="button">直接保存 PNG</button><button class="btn btn-glass" id="btnSheetDone" type="button">继续修改</button></div></div>
+</dialog>
+<script>
+(() => {
+  'use strict';
+  const SCENES = [['图书馆东立面','library-lib_east'],['C 楼日月广场','central-c_plaza'],['冬日蓝调 C 楼','central-c_blue'],['东区暮色','east-dusk'],['东区冬园','east-garden'],['金光连廊','arcade-e_gold'],['S 楼晚霞','s-dusk'],['校园航拍','s-aerial'],['雪球派对','snowball'],['曲园十二月','december-cover']].map(([n,f])=>[n,`../assets/${f}.webp`]);
+  const TPLS = {postcard:[1500,1000,'冬日明信片 · 1500×1000 (3:2)'],ticket:[1600,900,'曲园纪念车票 · 1600×900 (16:9)'],polaroid:[1200,1500,'海风拍立得 · 1200×1500 (4:5)'],story:[1080,1920,'竖版封面 · 1080×1920 (9:16)']};
+  const QUOTES = [['曲园十二月 · 日照冬景','我在曲园日照，吹过十二月的海风。'],['图书馆五楼 · 闭馆铃前','图书馆五楼闭馆铃响前的最后一页，写给奔赴山海的自己。'],['日月广场 · 初雪留痕','日月广场的雪，会记得我们的名字与并肩走过的冬天。'],['从西门走到海边','从西门走到海边，风里都是青春与热烈的回响。'],['冬日的两种红','冬天的曲园有两种红，一种在日月广场，一种在 S 楼初亮的窗灯。'],['烟台路 80 号来信','山海相逢在烟台路 80 号，愿下一程依旧滚烫如初。']];
+  const SF = '"Songti SC","STSong","Noto Serif CJK SC","SimSun",Georgia,serif', SS = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif', KF = '"Kaiti SC","STKaiti","KaiTi","Songti SC",serif';
+  const $ = id => document.getElementById(id), on = (el, ev, fn) => el.addEventListener(ev, fn), p2 = n => String(n).padStart(2, '0'), nw = new Date();
+  const today = `${nw.getFullYear()}.${p2(nw.getMonth()+1)}.${p2(nw.getDate())}`;
+  const st = {tpl:'postcard',idx:0,grade:'winter',title:QUOTES[0][0],quote:QUOTES[0][1],author:'曲阜师大 · 追风少年',date:today,crop:0,customImg:null,customUrl:null,customName:''};
+  const cache = new Map(), cv = $('previewCanvas'), ctx = cv.getContext('2d'), sheet = $('saveSheet');
+  let queued = false, tid = 0; $('inputDate').value = today;
+
+  const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tid); tid = setTimeout(() => t.classList.remove('show'), 2500); };
+  const isMob = () => /iP(hone|ad|od)|MicroMessenger|QQ\/|Weibo|Aweme/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const loadImg = s => cache.has(s) ? Promise.resolve(cache.get(s)) : new Promise((r, j) => { const i = new Image(); i.decoding = 'async'; i.onload = () => { cache.set(s, i); r(i); }; i.onerror = j; i.src = s; });
+  const txt = (c, s, x, y, f, col, al = 'left', bl = 'top') => { c.font = f; c.fillStyle = col; c.textAlign = al; c.textBaseline = bl; c.fillText(s, x, y); };
+  const ln = (c, a, b, d, e, col, lw = 1.4) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
+  const box = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+  const lg = (c, a, b, d, e, stps) => { const g = c.createLinearGradient(a, b, d, e); stps.forEach(([k, v]) => g.addColorStop(k, v)); return g; };
+  const rg = (c, a, b, r1, d, e, r2, stps) => { const g = c.createRadialGradient(a, b, r1, d, e, r2); stps.forEach(([k, v]) => g.addColorStop(k, v)); return g; };
+  const rr = (c, x, y, w, h, r) => { const k = Math.min(r, w/2, h/2); c.beginPath(); c.moveTo(x+k, y); c.arcTo(x+w, y, x+w, y+h, k); c.arcTo(x+w, y+h, x, y+h, k); c.arcTo(x, y+h, x, y, k); c.arcTo(x, y, x+w, y, k); c.closePath(); };
+  const meta = () => ({ti:st.title||'曲园十二月 · 日照冬景', q:st.quote||'我在曲园日照，吹过十二月的海风。', au:st.author||'曲阜师大 · 追风少年', dt:st.date||today, sc:st.customImg?(st.customName||'我的曲园记忆'):SCENES[st.idx][0]});
+
+  function wrap(c, s, mw, lim) {
+    const out = [];
+    for (const p of String(s||'').replace(/\r/g,'').split('\n')) {
+      if (!p) { out.push(''); continue; }
+      let cur = '';
+      for (const ch of p) { if (c.measureText(cur+ch).width > mw && cur) { out.push(cur); cur = ch; if (lim && out.length >= lim) break; } else cur += ch; }
+      if (cur && (!lim || out.length < lim)) out.push(cur);
+      if (lim && out.length >= lim) break;
+    }
+    return lim ? out.slice(0, lim) : out;
+  }
+  function photo(c, img, x, y, w, h) {
+    const iw = img.naturalWidth||1, ih = img.naturalHeight||1, tr = w/h, ir = iw/ih, b = Math.max(-1, Math.min(1, st.crop/100));
+    let sx = 0, sy = 0, sw = iw, sh = ih;
+    if (ir > tr) { sw = ih*tr; sx = (iw-sw)*(.5+b*.5); } else { sh = iw/tr; sy = (ih-sh)*(.5+b*.5); }
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    if (st.grade === 'winter') box(c, x, y, w, h, lg(c, x, y, x, y+h, [[0,'rgba(186,220,236,.08)'],[1,'rgba(14,38,48,.12)']]));
+    else if (st.grade === 'warm') {
+      c.globalCompositeOperation='soft-light'; box(c,x,y,w,h,'rgba(255,196,112,.34)');
+      c.globalCompositeOperation='multiply'; box(c,x,y,w,h,'rgba(255,238,205,.22)');
+      c.globalCompositeOperation='screen'; box(c,x,y,w,h,rg(c,x+w*.85,y+h*.12,10,x+w*.85,y+h*.12,Math.max(w,h)*.65,[[0,'rgba(255,214,142,.24)'],[1,'rgba(255,214,142,0)']]));
+    } else if (st.grade === 'sea') {
+      c.globalCompositeOperation='color'; box(c,x,y,w,h,'rgba(28,88,112,.26)');
+      c.globalCompositeOperation='soft-light'; box(c,x,y,w,h,'rgba(116,192,214,.28)');
+      c.globalCompositeOperation='multiply'; box(c,x,y,w,h,'rgba(202,232,242,.18)');
+    } else {
+      c.globalCompositeOperation='saturation'; box(c,x,y,w,h,'#808080');
+      c.globalCompositeOperation='soft-light'; box(c,x,y,w,h,'rgba(235,225,208,.22)');
+      c.globalCompositeOperation='multiply'; box(c,x,y,w,h,'rgba(236,229,218,.16)');
+    }
+    c.globalCompositeOperation='source-over';
+    box(c, x, y, w, h, rg(c, x+w/2, y+h/2, Math.min(w,h)*.34, x+w/2, y+h/2, Math.max(w,h)*.72, [[0,'rgba(0,0,0,0)'],[1,'rgba(7,18,24,.28)']]));
+    c.restore();
+  }
+  function grain(c, x, y, w, h, a) {
+    c.save(); c.fillStyle = `rgba(92,74,52,${a})`; let s = 19551226;
+    const r = () => ((s = (s*1664525+1013904223)>>>0)/4294967296);
+    for (let i = 0; i < 600; i++) { const d = 1+r()*2; c.fillRect(x+r()*w, y+r()*h, d, d); }
+    c.restore();
+  }
+  function seal(c, x, y, sz, ch) {
+    c.save(); c.translate(x, y); c.rotate(-.04); rr(c, 0, 0, sz, sz, 6); c.fillStyle='#9c3b2f'; c.fill();
+    c.strokeStyle='rgba(255,245,228,.75)'; c.lineWidth=Math.max(1.5,sz*.04); rr(c,sz*.09,sz*.09,sz*.82,sz*.82,3); c.stroke();
+    const pts = ch.length===4 ? [[ch[0],.67,.33,.32],[ch[1],.67,.68,.32],[ch[2],.33,.33,.32],[ch[3],.33,.68,.32]] : [[ch[0]||'曲',.5,.32,.42],[ch[1]||'园',.5,.7,.42]];
+    pts.forEach(([k,ox,oy,sc]) => txt(c, k, sz*ox, sz*oy, `700 ${Math.round(sz*sc)}px ${SF}`, '#fff6e8', 'center', 'middle'));
+    c.restore();
+  }
+  function postmark(c, cx, cy, r, dTxt) {
+    c.save(); c.translate(cx, cy); c.rotate(-.14); const col='rgba(156,59,47,.85)'; c.strokeStyle=col;
+    c.lineWidth=3.2; c.beginPath(); c.arc(0,0,r,0,Math.PI*2); c.stroke();
+    c.lineWidth=1.4; c.beginPath(); c.arc(0,0,r-8,0,Math.PI*2); c.stroke();
+    ln(c,-r+12,-16,r-12,-16,col,1.4); ln(c,-r+12,16,r-12,16,col,1.4);
+    txt(c,'曲阜师大 · 日照',0,-r+29,`700 18px ${SF}`,col,'center','middle');
+    txt(c,dTxt,0,1,`700 16px ${SS}`,col,'center','middle');
+    txt(c,'★ QFNU 276826 ★',0,r-28,`600 12px ${SS}`,col,'center','middle');
+    c.lineWidth=2.2;
+    for (let k=-2; k<=2; k++) { c.beginPath(); for (let t=0; t<=128; t+=4) { const px=r+14+t, py=k*14+Math.sin(t*.14)*4.5; t?c.lineTo(px,py):c.moveTo(px,py); } c.stroke(); }
+    c.restore();
+  }
+  function barcode(c, x, y, w, h, key) {
+    let hash = 2166136261; for (let i=0; i<key.length; i++) hash = Math.imul(hash^key.charCodeAt(i), 16777619)>>>0;
+    c.fillStyle='rgba(255,218,145,.88)';
+    for (let cx=x, i=0; cx<x+w-4; i++) { hash=(hash*1664525+1013904223)>>>0; const bw=2+((hash>>>24)%5), gp=2+((hash>>>18)%4); if (cx+bw<=x+w) c.fillRect(cx,y,bw,(i<2||cx>x+w-16)?h+8:h); cx+=bw+gp; }
+  }
+
+  function drawPostcard(c, img) {
+    const W=1500, H=1000, m=meta(), px=54, py=52, pw=1392, ph=660;
+    box(c,0,0,W,H,'#f6efe2'); grain(c,0,0,W,H,.045);
+    c.strokeStyle='rgba(17,39,46,.14)'; c.lineWidth=2; c.strokeRect(22,22,W-44,H-44);
+    c.save(); c.shadowColor='rgba(17,39,46,.18)'; c.shadowBlur=18; c.shadowOffsetY=6; box(c,px,py,pw,ph,'#11272e'); c.restore();
+    photo(c,img,px,py,pw,ph); c.strokeStyle='rgba(255,244,224,.45)'; c.lineWidth=1.5; c.strokeRect(px+12,py+12,pw-24,ph-24);
+    rr(c,px+26,py+24,300,42,21); c.fillStyle='rgba(14,34,41,.62)'; c.fill(); c.strokeStyle='rgba(255,218,145,.45)'; c.lineWidth=1.2; c.stroke();
+    txt(c,`QFNU RIZHAO · ${m.sc}`,px+44,py+45,`600 15px ${SS}`,'#ffda91','left','middle');
+    box(c,62,744,6,40,'#9c3b2f'); txt(c,m.ti,84,743,`700 38px ${SF}`,'#11272e');
+    c.font=`400 24px ${SF}`; wrap(c,m.q,860,3).forEach((s,i)=>txt(c,s,84,804+i*38,`400 24px ${SF}`,'#334d55'));
+    txt(c,'曲园十二月 · quyuan-december.pages.dev',84,938,`500 15px ${SS}`,'#7b8a8b');
+    c.save(); c.setLineDash([6,6]); ln(c,996,738,996,956,'rgba(17,39,46,.22)',1.5); c.restore();
+    postmark(c,1146,760,74,m.dt);
+    txt(c,'FROM · 寄自日照烟台路 80 号',1034,858,`600 13px ${SS}`,'#6c7c7f');
+    txt(c,m.au,1034,886,`600 25px ${KF}`,'#11272e');
+    ln(c,1034,924,1360,924,'rgba(17,39,46,.25)',1.4);
+    txt(c,`DATE · ${m.dt}`,1034,936,`500 15px ${SS}`,'#7b8a8b');
+    seal(c,1380,882,58,'曲园日照');
+  }
+  function drawTicket(c, img) {
+    const W=1600, H=900, m=meta(), tx=66, ty=78, tw=1468, th=744, tear=1136, nr=24, r=24;
+    box(c,0,0,W,H,lg(c,0,0,W,H,[[0,'#122b33'],[1,'#09161b']]));
+    box(c,0,0,W,H,rg(c,400,180,40,400,180,680,[[0,'rgba(255,218,145,.12)'],[1,'rgba(255,218,145,0)']]));
+    const outline = () => {
+      c.beginPath(); c.moveTo(tx+r,ty); c.lineTo(tear-nr,ty); c.arc(tear,ty,nr,Math.PI,0,true);
+      c.lineTo(tx+tw-r,ty); c.arcTo(tx+tw,ty,tx+tw,ty+r,r); c.lineTo(tx+tw,ty+th/2-nr);
+      c.arc(tx+tw,ty+th/2,nr,-Math.PI/2,Math.PI/2,true); c.lineTo(tx+tw,ty+th-r);
+      c.arcTo(tx+tw,ty+th,tx+tw-r,ty+th,r); c.lineTo(tear+nr,ty+th); c.arc(tear,ty+th,nr,0,Math.PI,true);
+      c.lineTo(tx+r,ty+th); c.arcTo(tx,ty+th,tx,ty+th-r,r); c.lineTo(tx,ty+th/2+nr);
+      c.arc(tx,ty+th/2,nr,Math.PI/2,-Math.PI/2,true); c.lineTo(tx,ty+r); c.arcTo(tx,ty,tx+r,ty,r); c.closePath();
+    };
+    c.save(); c.shadowColor='rgba(0,0,0,.52)'; c.shadowBlur=40; c.shadowOffsetY=18; outline(); c.fillStyle='#f7f0e2'; c.fill(); c.restore();
+    c.save(); outline(); c.clip();
+    box(c,tx,ty,tear-tx,th,'#f7f0e2'); grain(c,tx,ty,tear-tx,th,.04);
+    for (let d=-th; d<tear-tx+th; d+=26) ln(c,tx+d,ty,tx+d-th*.55,ty+th,'rgba(17,39,46,.035)',1);
+    box(c,tx,ty,tear-tx,84,lg(c,tx,ty,tear,ty,[[0,'#132c35'],[1,'#264d59']]));
+    const gold=lg(c,tx,ty+84,tx+tw,ty+84,[[0,'#c89542'],[.5,'#ffdf97'],[1,'#c28c3a']]); box(c,tx,ty+84,tw,6,gold);
+    txt(c,'曲园冬日纪念专列 · QFNU RIZHAO BOARDING PASS',tx+46,ty+43,`700 22px ${SF}`,'#ffda91','left','middle');
+    txt(c,'青春头等座 · FIRST CLASS',tear-36,ty+43,`600 15px ${SS}`,'rgba(255,244,224,.82)','right','middle');
+    const px=tx+46, py=ty+124, pw=452, ph=524;
+    rr(c,px,py,pw,ph,12); c.save(); c.clip(); photo(c,img,px,py,pw,ph);
+    box(c,px,py+ph-110,pw,110,lg(c,px,py+ph-110,px,py+ph,[[0,'rgba(11,26,32,0)'],[1,'rgba(11,26,32,.78)']]));
+    txt(c,`站台取景 · ${m.sc}`,px+20,py+ph-28,`600 15px ${SS}`,'#ffda91','left','middle'); c.restore();
+    rr(c,px,py,pw,ph,12); c.strokeStyle='rgba(198,148,68,.65)'; c.lineWidth=2; c.stroke();
+    const rx=px+pw+40, rw=tear-rx-34;
+    txt(c,'ROUTE · 冬季限定航线',rx,ty+126,`700 14px ${SS}`,'#9c3b2f');
+    txt(c,'曲园 · 日照校区',rx,ty+154,`700 38px ${SF}`,'#11272e');
+    c.strokeStyle='#c89542'; c.lineWidth=2.5; c.beginPath(); c.moveTo(rx,ty+216); c.lineTo(rx+96,ty+216); c.lineTo(rx+84,ty+207); c.moveTo(rx+96,ty+216); c.lineTo(rx+84,ty+225); c.stroke();
+    txt(c,'下一站山海',rx+114,ty+196,`700 38px ${SF}`,'#9c3b2f');
+    ln(c,rx,ty+266,rx+rw,ty+266,'rgba(17,39,46,.16)',1.5);
+    txt(c,m.ti,rx,ty+286,`700 25px ${SF}`,'#11272e');
+    c.font=`400 21px ${SF}`; wrap(c,m.q,rw,3).forEach((s,i)=>txt(c,s,rx,ty+332+i*34,`400 21px ${SF}`,'#385058'));
+    const iy=ty+474; ln(c,rx,iy,rx+rw,iy,'rgba(17,39,46,.14)',1.4);
+    [['乘车人 / 院系',m.au],['出发日期',m.dt],['纪念站台',m.sc],['车次编号','QF-1226 · 海风号']].forEach(([k,v],i)=>{
+      const mx=rx+(i%2)*(rw*.54), my=iy+18+Math.floor(i/2)*74;
+      txt(c,k,mx,my,`600 13px ${SS}`,'#758587'); txt(c,v.slice(0,14),mx,my+24,`700 21px ${SS}`,'#11272e');
+    });
+    txt(c,'凭此纪念票留存冬日曲园记忆 · quyuan-december.pages.dev',rx,ty+th-48,`500 14px ${SS}`,'#7b8b8c');
+    const sw=tx+tw-tear, scx=tear+sw/2;
+    box(c,tear,ty,sw,th,lg(c,tear,ty,tear+sw,ty+th,[[0,'#14303a'],[1,'#0d2027']])); box(c,tear,ty+84,sw,6,gold);
+    txt(c,'副券 · STUB',scx,ty+43,`700 16px ${SS}`,'#ffda91','center','middle');
+    seal(c,scx-42,ty+132,84,'曲园纪念');
+    txt(c,'日照 → 山海',scx,ty+266,`700 26px ${SF}`,'#f8f3e8','center','middle');
+    txt(c,m.dt,scx,ty+310,`600 17px ${SS}`,'#ffda91','center','middle');
+    ln(c,tear+42,ty+350,tear+sw-42,ty+350,'rgba(255,218,145,.28)',1.2);
+    txt(c,'烟台路 80 号 · 十二月',scx,ty+390,`500 15px ${SS}`,'#b4cbd1','center','middle');
+    txt(c,m.au.slice(0,12),scx,ty+432,`600 19px ${KF}`,'#fff8ec','center','middle');
+    barcode(c,tear+44,ty+516,sw-88,120,`${m.ti}|${m.au}|${m.dt}`);
+    txt(c,'QFNU 1955 2026 RZ',scx,ty+670,'600 14px monospace','rgba(255,218,145,.82)','center','middle');
+    c.setLineDash([10,10]); ln(c,tear,ty+nr+10,tear,ty+th-nr-10,'rgba(255,218,145,.55)',2.4);
+    c.restore();
+  }
+  function drawPolaroid(c, img) {
+    const W=1200, H=1500, m=meta(), cx=82, cy=74, cw=1036, ch=1352, px=138, py=136, pw=924, ph=918;
+    box(c,0,0,W,H,rg(c,600,525,60,600,750,960,[[0,'#1c3a44'],[1,'#0b191f']]));
+    c.strokeStyle='rgba(255,218,145,.14)'; c.lineWidth=1.5; c.strokeRect(32,32,W-64,H-64);
+    c.save(); c.shadowColor='rgba(0,0,0,.52)'; c.shadowBlur=44; c.shadowOffsetY=20; rr(c,cx,cy,cw,ch,8); c.fillStyle='#faf5ea'; c.fill(); c.restore();
+    grain(c,cx,cy,cw,ch,.048); box(c,px,py,pw,ph,'#11272e'); photo(c,img,px,py,pw,ph);
+    box(c,px,py,pw,ph,rg(c,px+60,py+80,10,px+60,py+80,380,[[0,'rgba(255,190,110,.16)'],[1,'rgba(255,190,110,0)']]));
+    c.strokeStyle='rgba(17,39,46,.22)'; c.lineWidth=2; c.strokeRect(px,py,pw,ph);
+    c.save(); c.shadowColor='rgba(255,104,24,.65)'; c.shadowBlur=8;
+    txt(c,m.dt.replace(/^20/,"'").replace(/\./g,' '),px+pw-26,py+ph-22,'700 28px monospace','rgba(255,152,66,.92)','right','bottom'); c.restore();
+    const cy2=py+ph+44, fy=cy+ch-84;
+    txt(c,m.ti,px+4,cy2,`700 40px ${KF}`,'#162d35');
+    c.font=`400 29px ${KF}`; wrap(c,m.q,pw-10,2).forEach((s,i)=>txt(c,s,px+4,cy2+64+i*44,`400 29px ${KF}`,'#385058'));
+    ln(c,px,fy-18,px+pw,fy-18,'rgba(17,39,46,.14)',1.2);
+    txt(c,`${m.au}  ·  ${m.sc}`,px+2,fy,`600 20px ${SS}`,'#5c6e72');
+    txt(c,`QFNU RIZHAO · ${m.dt} · quyuan-december.pages.dev`,px+2,fy+34,`500 16px ${SS}`,'#8b999a');
+    seal(c,px+pw-62,fy-2,60,'日照');
+  }
+  function drawStory(c, img) {
+    const W=1080, H=1920, m=meta(), tx=86, tw=W-172, fy=H-156;
+    photo(c,img,0,0,W,H);
+    box(c,0,0,W,380,lg(c,0,0,0,380,[[0,'rgba(9,22,28,.68)'],[1,'rgba(9,22,28,0)']]));
+    box(c,0,H*.48,W,H*.52,lg(c,0,H*.48,0,H,[[0,'rgba(10,23,29,0)'],[.45,'rgba(10,23,29,.52)'],[.78,'rgba(9,21,27,.88)'],[1,'rgba(8,18,23,.96)']]));
+    c.strokeStyle='rgba(255,218,145,.34)'; c.lineWidth=1.6; c.strokeRect(46,56,W-92,H-112);
+    rr(c,82,96,468,56,28); c.fillStyle='rgba(12,29,36,.58)'; c.fill(); c.strokeStyle='rgba(255,218,145,.42)'; c.lineWidth=1.4; c.stroke();
+    txt(c,`曲阜师范大学 · 日照  |  ${m.sc}`,112,124,`600 22px ${SS}`,'#ffda91','left','middle');
+    seal(c,W-168,96,86,'曲园冬日');
+    txt(c,m.dt,W-82,212,`600 20px ${SS}`,'rgba(255,248,236,.9)','right','middle');
+    txt(c,'DECEMBER IN QUYUAN · 烟台路 80 号',tx,1278,`600 20px ${SS}`,'#ffda91');
+    box(c,tx,1324,72,6,'#9c3b2f');
+    c.font=`700 66px ${SF}`; const tl=wrap(c,m.ti,tw,2);
+    tl.forEach((s,i)=>txt(c,s,tx,1356+i*82,`700 66px ${SF}`,'#fff9ee'));
+    c.font=`400 35px ${SF}`; wrap(c,m.q,tw,4).forEach((s,i)=>txt(c,s,tx,1384+tl.length*82+i*56,`400 35px ${SF}`,'rgba(242,247,248,.92)'));
+    ln(c,tx,fy-26,W-tx,fy-26,'rgba(255,218,145,.28)',1.4);
+    txt(c,`— ${m.au}`,tx,fy,`600 26px ${KF}`,'#ffda91');
+    txt(c,'曲园十二月 · quyuan-december.pages.dev',tx,fy+46,`500 20px ${SS}`,'rgba(216,229,232,.72)');
+  }
+
+  const DRAWERS = {postcard:drawPostcard, ticket:drawTicket, polaroid:drawPolaroid, story:drawStory};
+  async function renderNow() {
+    queued = false; const [w, h, lbl] = TPLS[st.tpl];
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    $('specBadge').textContent = lbl;
+    let img;
+    try { $('canvasLoading').classList.add('show'); img = st.customImg || await loadImg(SCENES[st.idx][1]); }
+    catch (_) { $('canvasLoading').classList.remove('show'); toast('实景加载失败，请切换其它取景重试'); return; }
+    $('canvasLoading').classList.remove('show'); ctx.clearRect(0, 0, w, h); DRAWERS[st.tpl](ctx, img);
+  }
+  const draw = () => { if (!queued) { queued = true; requestAnimationFrame(renderNow); } };
+  const openSheet = () => { try { $('saveImg').src = cv.toDataURL('image/png'); } catch (_) { toast('导出失败，请重试'); return; } typeof sheet.showModal === 'function' ? (!sheet.open && sheet.showModal()) : sheet.setAttribute('open', ''); };
+  const closeSheet = () => { typeof sheet.close === 'function' && sheet.open ? sheet.close() : sheet.removeAttribute('open'); };
+  function downloadPng(force) {
+    if (!force && isMob()) { openSheet(); toast('请长按图片保存至手机相册'); return; }
+    const fn = `quyuan-${st.tpl}-${(st.date||today).replace(/\D/g,'')||'1226'}.png`;
+    try {
+      if (cv.toBlob) cv.toBlob(b => { if (!b) { openSheet(); return; } const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = fn; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast('高清 PNG 已开始下载'); }, 'image/png');
+      else { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = fn; a.click(); toast('高清 PNG 已开始下载'); }
+    } catch (_) { openSheet(); }
+  }
+  function clearCustom() {
+    if (st.customUrl) { URL.revokeObjectURL(st.customUrl); st.customUrl = null; }
+    st.customImg = null; st.customName = ''; $('localFile').value = '';
+    $('btnResetPhoto').classList.remove('show'); $('uploadNote').textContent = '纯本地绘制，绝不上传服务器'; $('sceneLabel').textContent = SCENES[st.idx][0];
+  }
+
+  const sg = $('sceneGrid'), qc = $('quoteChips');
+  SCENES.forEach(([nm, src], i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'scene-btn'; b.title = nm; b.setAttribute('aria-pressed', i ? 'false' : 'true');
+    b.innerHTML = `<img src="${src}" alt="${nm}" loading="lazy"><span>${nm}</span>`;
+    on(b, 'click', () => { clearCustom(); st.idx = i; $('sceneLabel').textContent = nm; sg.querySelectorAll('.scene-btn').forEach((x, k) => x.setAttribute('aria-pressed', k === i ? 'true' : 'false')); draw(); });
+    sg.appendChild(b);
+  });
+  QUOTES.forEach(([ti, tx], i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (i ? '' : ' active'); b.title = tx; b.textContent = tx.length > 18 ? tx.slice(0, 18) + '…' : tx;
+    on(b, 'click', () => { st.title = ti; st.quote = tx; $('inputTitle').value = ti; $('inputQuote').value = tx; qc.querySelectorAll('.chip').forEach((x, k) => x.classList.toggle('active', k === i)); draw(); });
+    qc.appendChild(b);
+  });
+  document.querySelectorAll('.tpl-btn').forEach(b => on(b, 'click', () => { st.tpl = b.dataset.tpl; document.querySelectorAll('.tpl-btn').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); draw(); }));
+  document.querySelectorAll('.grade-btn').forEach(b => on(b, 'click', () => { st.grade = b.dataset.grade; document.querySelectorAll('.grade-btn').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); draw(); }));
+  on($('localFile'), 'change', () => {
+    const f = $('localFile').files && $('localFile').files[0]; if (!f) return;
+    if (st.customUrl) URL.revokeObjectURL(st.customUrl);
+    const u = URL.createObjectURL(f), im = new Image();
+    im.onload = () => {
+      st.customUrl = u; st.customImg = im; st.customName = f.name.replace(/\.[^.]+$/, '').slice(0, 12) || '本地照片';
+      $('sceneLabel').textContent = '本地照片'; $('uploadNote').textContent = `已加载：${st.customName}（仅本地绘制）`; $('btnResetPhoto').classList.add('show');
+      sg.querySelectorAll('.scene-btn').forEach(x => x.setAttribute('aria-pressed', 'false')); toast('本地照片已载入画布'); draw();
+    };
+    im.onerror = () => { URL.revokeObjectURL(u); toast('无法读取该图片，请换一张常见格式照片'); };
+    im.src = u;
+  });
+  on($('btnResetPhoto'), 'click', () => { clearCustom(); sg.querySelectorAll('.scene-btn').forEach((x, i) => x.setAttribute('aria-pressed', i === st.idx ? 'true' : 'false')); draw(); });
+  [['inputTitle','title'],['inputAuthor','author'],['inputDate','date']].forEach(([id,k]) => on($(id), 'input', e => { st[k] = e.target.value; draw(); }));
+  on($('inputQuote'), 'input', e => { st.quote = e.target.value; qc.querySelectorAll('.chip').forEach(c => c.classList.remove('active')); draw(); });
+  on($('cropOffset'), 'input', e => { st.crop = Number(e.target.value)||0; $('cropVal').textContent = st.crop ? (st.crop>0?`+${st.crop}%`:`${st.crop}%`) : '居中'; draw(); });
+  on($('btnDownload'), 'click', () => downloadPng(false)); on($('btnSaveSheet'), 'click', openSheet); on($('btnSheetDownload'), 'click', () => downloadPng(true));
+  on($('btnCloseSheet'), 'click', closeSheet); on($('btnSheetDone'), 'click', closeSheet); on(sheet, 'click', e => { if (e.target === sheet) closeSheet(); });
+  on($('btnShuffle'), 'click', () => {
+    clearCustom(); st.idx = (st.idx + 1 + Math.floor(Math.random() * (SCENES.length - 1))) % SCENES.length;
+    st.grade = ['winter','warm','sea','silver'][Math.floor(Math.random()*4)];
+    const qi = Math.floor(Math.random()*QUOTES.length); st.title = QUOTES[qi][0]; st.quote = QUOTES[qi][1];
+    $('inputTitle').value = st.title; $('inputQuote').value = st.quote; $('sceneLabel').textContent = SCENES[st.idx][0];
+    sg.querySelectorAll('.scene-btn').forEach((x,i) => x.setAttribute('aria-pressed', i===st.idx?'true':'false'));
+    document.querySelectorAll('.grade-btn').forEach(x => x.setAttribute('aria-pressed', x.dataset.grade===st.grade?'true':'false'));
+    qc.querySelectorAll('.chip').forEach((x,i) => x.classList.toggle('active', i===qi));
+    toast(`已切换：${SCENES[st.idx][0]}`); draw();
+  });
+  on(window, 'pagehide', () => { if (st.customUrl) { URL.revokeObjectURL(st.customUrl); st.customUrl = null; } });
+  draw();
+})();
+</script>
+</body>
+</html>
