@@ -57,6 +57,8 @@ function initExtras() {
     avatarRoot: new THREE.Group(),
     avatarModels: new Map(), // id -> { root, parts }
     avatarLoading: new Set(),
+    avatarInFlight: null, // { id, token, promise }
+    skinLoadToken: 0,
     charHeading: 0,
     charHeadingInit: false,
     walkPhase: 0,
@@ -72,10 +74,14 @@ function initExtras() {
     camTarget: new THREE.Vector3(),
     camReady: false,
     truckCockpitView: false,
+    inStory: false,
 
     // Dayun heavy truck runtime
     truckLoaded: false,
     truckLoading: false,
+    truckLoadToken: 0,
+    truckLoadPromise: null,
+    truckOpToken: 0,
     truckSpawned: false,
     driving: false,
     truckRoot: new THREE.Group(),
@@ -832,6 +838,27 @@ function initExtras() {
   }
 
   // ---- GLB Loader for Character Skins ----
+  function disposeObject3D(root) {
+    if (!root) return;
+    const seenMats = new Set();
+    root.traverse(o => {
+      if (!o.isMesh) return;
+      o.geometry?.dispose?.();
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m || seenMats.has(m)) continue;
+        seenMats.add(m);
+        for (const val of Object.values(m)) {
+          if (val && val.isTexture) {
+            val.dispose?.();
+            val.image?.close?.();
+          }
+        }
+        m.dispose?.();
+      }
+    });
+  }
+
   function extractAvatarParts(root) {
     const parts = {
       body: root.getObjectByName("Body"),
@@ -856,16 +883,39 @@ function initExtras() {
   function loadSkin(skinId) {
     const spec = SKINS.find(s => s.id === skinId) || SKINS[0];
     if (state.avatarModels.has(spec.id)) {
+      // Invalidate any stale in-flight load for another skin
+      if (state.avatarInFlight && state.avatarInFlight.id !== spec.id) {
+        state.skinLoadToken++;
+        state.avatarInFlight = null;
+      }
       applyActiveSkin();
       return Promise.resolve(state.avatarModels.get(spec.id));
     }
-    if (state.avatarLoading.has(spec.id)) return Promise.resolve(null);
+    if (state.avatarInFlight && state.avatarInFlight.id === spec.id) {
+      return state.avatarInFlight.promise;
+    }
+    const token = ++state.skinLoadToken;
     state.avatarLoading.add(spec.id);
-    return new Promise(resolve => {
+    const promise = new Promise(resolve => {
       loader.load(
         spec.url,
         gltf => {
           state.avatarLoading.delete(spec.id);
+          if (state.avatarInFlight && state.avatarInFlight.token === token) {
+            state.avatarInFlight = null;
+          }
+          // Discard stale async GLB load cleanly if user switched skins mid-load!
+          if (token !== state.skinLoadToken || spec.id !== state.skinId) {
+            disposeObject3D(gltf.scene);
+            resolve(null);
+            return;
+          }
+          if (state.avatarModels.has(spec.id)) {
+            disposeObject3D(gltf.scene);
+            applyActiveSkin();
+            resolve(state.avatarModels.get(spec.id));
+            return;
+          }
           const model = gltf.scene;
           model.traverse(o => {
             if (o.isMesh) {
@@ -887,11 +937,16 @@ function initExtras() {
         undefined,
         err => {
           state.avatarLoading.delete(spec.id);
+          if (state.avatarInFlight && state.avatarInFlight.token === token) {
+            state.avatarInFlight = null;
+          }
           console.warn("Failed to load skin:", spec.url, err);
           resolve(null);
         }
       );
     });
+    state.avatarInFlight = { id: spec.id, token, promise };
+    return promise;
   }
 
   function applyActiveSkin() {
@@ -927,20 +982,21 @@ function initExtras() {
   // ---- GLB Loader for Dayun Heavy Truck ----
   function loadTruck() {
     if (state.truckLoaded) return Promise.resolve(true);
-    if (state.truckLoading) {
-      return new Promise(res => {
-        const iv = setInterval(() => {
-          if (!state.truckLoading) { clearInterval(iv); res(state.truckLoaded); }
-        }, 60);
-      });
-    }
+    if (state.truckLoadPromise) return state.truckLoadPromise;
     state.truckLoading = true;
+    const loadToken = ++state.truckLoadToken;
     showTip("正在调度大运重卡...", 2000);
-    return new Promise(resolve => {
+    state.truckLoadPromise = new Promise(resolve => {
       loader.load(
         TRUCK_URL,
         gltf => {
           state.truckLoading = false;
+          state.truckLoadPromise = null;
+          if (loadToken !== state.truckLoadToken || state.truckLoaded) {
+            disposeObject3D(gltf.scene);
+            resolve(state.truckLoaded);
+            return;
+          }
           state.truckLoaded = true;
           const model = gltf.scene;
           model.traverse(o => {
@@ -1026,12 +1082,14 @@ function initExtras() {
         undefined,
         err => {
           state.truckLoading = false;
+          state.truckLoadPromise = null;
           console.warn("Failed to load Dayun truck:", err);
           showTip("大运重卡加载失败，请重试", 2200);
           resolve(false);
         }
       );
     });
+    return state.truckLoadPromise;
   }
 
   function setTruckLights(on, silent = false) {
@@ -1249,7 +1307,22 @@ function initExtras() {
     }
   }
 
+  function boardTruckNow() {
+    state.driving = true;
+    state.truckCockpitView = false;
+    state.camReady = false;
+    state.drawerOpen = false;
+    state.truckRoot.visible = true;
+    walk.setPose(state.tx, state.tz, state.ty, state.tHeading, -0.17);
+    mountAvatarInCabOrGround();
+    syncUI();
+    if (canvas && typeof canvas.focus === "function") canvas.focus({ preventScroll: true });
+    showTip("已上车！WASD 开大运 · Shift 加速 · G 汽笛 · L 大灯 · F 下车", 3200);
+    invalidate();
+  }
+
   async function summonTruck(andBoard = false) {
+    if (state.inStory) return;
     if (!walk.active) {
       walk.start(0);
     }
@@ -1257,8 +1330,9 @@ function initExtras() {
       showTip("请先离开自习座再召唤大运重卡", 2000);
       return;
     }
+    const opToken = ++state.truckOpToken;
     const [ok] = await Promise.all([loadTruck(), loadSkin(state.skinId)]);
-    if (!ok) return;
+    if (!ok || opToken !== state.truckOpToken || !walk.active || walk.studySit || state.inStory) return;
     const [px, pz, footY, yaw] = walk.view;
     const spot = findNearbyRoadSpot(px, pz, footY, yaw, walk.floor);
     state.tx = spot.x;
@@ -1275,7 +1349,7 @@ function initExtras() {
     renderer.shadowMap.needsUpdate = true;
 
     if (andBoard) {
-      enterTruck();
+      boardTruckNow();
     } else {
       showTip("大运重卡已停在身旁！按 F 或点「开大运」上车", 2600);
       syncUI();
@@ -1284,9 +1358,10 @@ function initExtras() {
   }
 
   async function enterTruck() {
-    if (walk.studySit) return;
+    if (walk.studySit || state.inStory) return;
+    const opToken = ++state.truckOpToken;
     const [ok] = await Promise.all([loadTruck(), loadSkin(state.skinId)]);
-    if (!ok) return;
+    if (!ok || opToken !== state.truckOpToken || !walk.active || walk.studySit || state.inStory) return;
     if (!state.truckSpawned) {
       await summonTruck(true);
       return;
@@ -1297,20 +1372,11 @@ function initExtras() {
       await summonTruck(true);
       return;
     }
-    state.driving = true;
-    state.truckCockpitView = false;
-    state.camReady = false;
-    state.drawerOpen = false;
-    state.truckRoot.visible = true;
-    walk.setPose(state.tx, state.tz, state.ty, state.tHeading, -0.17);
-    mountAvatarInCabOrGround();
-    syncUI();
-    if (canvas && typeof canvas.focus === "function") canvas.focus({ preventScroll: true });
-    showTip("已上车！WASD 开大运 · Shift 加速 · G 汽笛 · L 大灯 · F 下车", 3200);
-    invalidate();
+    boardTruckNow();
   }
 
   function exitTruck() {
+    state.truckOpToken++;
     if (!state.driving) return;
     state.driving = false;
     state.tSpeed = 0;
@@ -1441,8 +1507,8 @@ function initExtras() {
       }
       if (parts.legL) parts.legL.rotation.set(-1.32, 0.10, 0);
       if (parts.legR) parts.legR.rotation.set(-1.32, -0.10, 0);
-      if (parts.armL) parts.armL.rotation.set(-1.12 - state.tSteer * 0.25, -0.18, 0.12);
-      if (parts.armR) parts.armR.rotation.set(-1.12 + state.tSteer * 0.25, 0.18, -0.12);
+      if (parts.armL) parts.armL.rotation.set(-1.12 + state.tSteer * 0.25, -0.18, 0.12);
+      if (parts.armR) parts.armR.rotation.set(-1.12 - state.tSteer * 0.25, 0.18, -0.12);
       return;
     }
 
@@ -1532,6 +1598,10 @@ function initExtras() {
       let blockedByWall = false;
       let hitDeadStop = false;
       const steps = Math.max(1, Math.ceil(Math.abs(dist) / 0.35));
+      const subDt = dt / steps;
+      const yAlpha = Math.min(1, subDt * 16);
+      const tiltAlpha = 1 - Math.exp(-subDt * 10);
+      const wallSlideDecay = Math.exp(-subDt * 12);
       const fx = Math.sin(state.tHeading), fz = -Math.cos(state.tHeading);
       for (let i = 0; i < steps; i++) {
         const nx = state.tx + (fx * dist) / steps;
@@ -1540,9 +1610,9 @@ function initExtras() {
         if (g) {
           state.tx = nx;
           state.tz = nz;
-          state.ty += (g.y - state.ty) * Math.min(1, dt * 16);
-          state.tPitch += (g.pitch - state.tPitch) * (1 - Math.exp(-dt * 10));
-          state.tRoll += (g.roll - state.tRoll) * (1 - Math.exp(-dt * 10));
+          state.ty += (g.y - state.ty) * yAlpha;
+          state.tPitch += (g.pitch - state.tPitch) * tiltAlpha;
+          state.tRoll += (g.roll - state.tRoll) * tiltAlpha;
           moved = true;
         } else {
           blockedByWall = true;
@@ -1551,13 +1621,13 @@ function initExtras() {
           const gz = !gx ? probeTruckGround(state.tx, nz, state.tHeading, state.ty, floor) : null;
           if (gx) {
             state.tx = nx;
-            state.ty += (gx.y - state.ty) * 0.4;
-            state.tSpeed *= 0.82;
+            state.ty += (gx.y - state.ty) * yAlpha;
+            state.tSpeed *= wallSlideDecay;
             moved = true;
           } else if (gz) {
             state.tz = nz;
-            state.ty += (gz.y - state.ty) * 0.4;
-            state.tSpeed *= 0.82;
+            state.ty += (gz.y - state.ty) * yAlpha;
+            state.tSpeed *= wallSlideDecay;
             moved = true;
           } else {
             hitDeadStop = true;
@@ -1630,13 +1700,114 @@ function initExtras() {
     };
   }
 
+  // ---- 3P Camera Wall-Clipping Outward Raycast ----
+  // Shoots FROM player head/pivot OUTWARD toward desired camera position and uses the CLOSEST
+  // solid obstacle hit (campus buildings, terrain, parked truck) with safety pull-in margin.
+  const CAM_COLLIDER_GROUPS = new Set([
+    "Landmarks", "Teaching", "Residence", "Housing", "Sports", "Terrain", "Paths",
+  ]);
+  const _camOrigin = new THREE.Vector3();
+  const _camDesired = new THREE.Vector3();
+  const _camTarget = new THREE.Vector3();
+  const _camRayDir = new THREE.Vector3();
+  const _camHits = [];
+
+  function resolveCameraCollision(origin, desiredPos, minDist, margin, floorFn, refFootY, checkTruck) {
+    _camRayDir.copy(desiredPos).sub(origin);
+    const fullDist = _camRayDir.length();
+    if (fullDist <= 1e-4) return false;
+    _camRayDir.multiplyScalar(1 / fullDist);
+
+    let closestHit = fullDist;
+    const fineList = host.fineBuildings || [];
+
+    // 1. Outward 3D raycast against solid campus buildings/terrain (prefiltered by asset AABB)
+    if (host.assets) {
+      state.raycaster.set(origin, _camRayDir);
+      state.raycaster.near = 0.15;
+      state.raycaster.far = fullDist;
+      for (const asset of host.assets.values()) {
+        if (!asset || !asset.nodes || !asset.nodes.length || asset.visible === false) continue;
+        if (state.demolishedIds.has(asset.id)) continue;
+        if (asset.group && !CAM_COLLIDER_GROUPS.has(asset.group)) continue;
+        if (asset.box && !state.raycaster.ray.intersectsBox(asset.box)) continue;
+
+        const fineEntry = fineList.find(fb => fb.id === asset.id);
+        const fineActive = !!(fineEntry && fineEntry.active);
+        const targets = [];
+        for (let i = 0; i < asset.nodes.length; i++) {
+          const n = asset.nodes[i];
+          if (!n || !n.isMesh) continue;
+          if (!n.visible && !fineActive) continue;
+          const m = Array.isArray(n.material) ? n.material[0] : n.material;
+          if (m && m.transparent && m.opacity < 0.85) continue;
+          targets.push(n);
+        }
+        if (!targets.length) continue;
+
+        _camHits.length = 0;
+        state.raycaster.far = closestHit;
+        state.raycaster.intersectObjects(targets, false, _camHits);
+        for (let i = 0; i < _camHits.length; i++) {
+          const hit = _camHits[i];
+          if (hit.distance >= closestHit) break;
+          // When inside/passing through an active fine-LOD archway, skip coarse-shell hits that sit on walkable floor
+          if (fineActive && floorFn) {
+            const hp = hit.point;
+            const fy = floorFn(hp.x, hp.z, refFootY + 0.5);
+            if (Number.isFinite(fy) && Math.abs(fy - refFootY) < 1.25 && hp.y - fy < 2.6) {
+              continue;
+            }
+          }
+          closestHit = hit.distance;
+          break; // hits are sorted nearest-first by Three.js Raycaster
+        }
+      }
+    }
+
+    // 2. Outward march from origin toward closestHit for parked Dayun truck OBB (always picks CLOSEST hit!)
+    if (checkTruck && state.truckSpawned && !state.driving) {
+      const step = 0.22;
+      for (let t = 0.35; t < closestHit; t += step) {
+        const px = origin.x + _camRayDir.x * t;
+        const py = origin.y + _camRayDir.y * t;
+        const pz = origin.z + _camRayDir.z * t;
+        if (pointInTruckOBB(px, py, pz, 0.35)) {
+          closestHit = Math.min(closestHit, t);
+          break;
+        }
+      }
+    }
+
+    const obstructed = closestHit < fullDist - 1e-4;
+    if (obstructed) {
+      const safeDist = clamp(closestHit - margin, minDist, fullDist);
+      desiredPos.copy(origin).addScaledVector(_camRayDir, safeDist);
+    }
+    return obstructed;
+  }
+
   // ---- Per-frame Hook Called Right Before Rendering ----
   function afterStep(ctx) {
     const { dt, now, x, z, foot, yaw, pitch, vx, vz, sit, story, running, floor, camera: cam } = ctx;
     const vfxActive = updateDemolitionVFX(dt);
+    state.inStory = !!story;
 
-    // Hide character / override cleanly in story or library study mode
+    // Cleanly exit driving mode & hide HUD/avatar whenever story mode ("最后一次下课") or study mode activates
     if (story || sit) {
+      if (state.driving) {
+        state.driving = false;
+        state.truckCockpitView = false;
+        state.tSpeed = 0;
+        state.tSteer = 0;
+        state.braking = false;
+        state.turbo = false;
+        state.drawerOpen = false;
+        state.camReady = false;
+        state.truckOpToken++;
+        mountAvatarInCabOrGround();
+        syncUI();
+      }
       state.avatarRoot.visible = false;
       return vfxActive;
     }
@@ -1662,33 +1833,43 @@ function initExtras() {
         const focusY = state.ty + 2.45;
         const effPitch = clamp(pitch, -1.15, 0.45);
         const dist = state.camDistTruck;
-        const desiredPos = new THREE.Vector3(
+        _camOrigin.set(state.tx, focusY + 0.2, state.tz);
+        _camDesired.set(
           state.tx - Math.sin(yaw) * Math.cos(effPitch) * dist,
           focusY - Math.sin(effPitch) * dist + 1.15,
           state.tz + Math.cos(yaw) * Math.cos(effPitch) * dist
         );
+        const truckObstructed = resolveCameraCollision(
+          _camOrigin, _camDesired, 4.2, 0.55,
+          (gx, gz, gy) => truckFloor(gx, gz, gy, floor), state.ty, false
+        );
         // Keep camera cleanly above campus ground
-        const groundAtCam = truckFloor(desiredPos.x, desiredPos.z, focusY, floor);
+        const groundAtCam = truckFloor(_camDesired.x, _camDesired.z, focusY, floor);
         if (Number.isFinite(groundAtCam)) {
-          desiredPos.y = Math.max(desiredPos.y, groundAtCam + 0.85);
+          _camDesired.y = Math.max(_camDesired.y, groundAtCam + 0.85);
         }
-        const desiredTarget = new THREE.Vector3(
+        _camTarget.set(
           state.tx + Math.sin(state.tHeading) * 2.2,
           focusY + 0.2,
           state.tz - Math.cos(state.tHeading) * 2.2
         );
         if (!state.camReady) {
-          state.camPos.copy(desiredPos);
-          state.camTarget.copy(desiredTarget);
+          state.camPos.copy(_camDesired);
+          state.camTarget.copy(_camTarget);
           state.camReady = true;
         } else {
-          const s = 1 - Math.exp(-dt * 12);
-          state.camPos.lerp(desiredPos, s);
-          state.camTarget.lerp(desiredTarget, s);
+          const curD2 = state.camPos.distanceToSquared(_camOrigin);
+          const desD2 = _camDesired.distanceToSquared(_camOrigin);
+          if (truckObstructed && desD2 < curD2) {
+            state.camPos.copy(_camDesired);
+          } else {
+            state.camPos.lerp(_camDesired, 1 - Math.exp(-dt * 12));
+          }
+          state.camTarget.lerp(_camTarget, 1 - Math.exp(-dt * 12));
         }
         camSettling =
-          state.camPos.distanceToSquared(desiredPos) > 1e-4 ||
-          state.camTarget.distanceToSquared(desiredTarget) > 1e-4;
+          state.camPos.distanceToSquared(_camDesired) > 1e-4 ||
+          state.camTarget.distanceToSquared(_camTarget) > 1e-4;
         cam.position.copy(state.camPos);
         if (state.camShake > 0.005) {
           const sh = state.camShake;
@@ -1739,54 +1920,55 @@ function initExtras() {
         state.lastTruckShadow = now;
       }
 
-      // Compute smooth 3P orbit camera behind character with wall/ground safety!
+      // Compute smooth 3P orbit camera behind character with outward wall-clipping raycast!
       const spec = getSkinSpec();
       const targetY = foot + spec.camTargetY;
       const effPitch = clamp(pitch, -1.18, 0.55);
-      let d = state.camDistFoot;
-
-      // Gentle pull-in if camera arm hits non-walkable solid wall OR parked Dayun truck OBB!
+      const d = state.camDistFoot;
       const dirX = -Math.sin(yaw) * Math.cos(effPitch);
       const dirZ = Math.cos(yaw) * Math.cos(effPitch);
       const dirY = -Math.sin(effPitch);
-      for (let frac = 1.0; frac >= 0.36; frac -= 0.10) {
-        const cx = x + dirX * d * frac;
-        const cy = targetY + dirY * d * frac + 0.35;
-        const cz = z + dirZ * d * frac;
-        const cg = floor(cx, cz, foot + 0.5);
-        if (Number.isFinite(cg) && !pointInTruckOBB(cx, cy, cz)) {
-          d = d * frac;
-          break;
-        }
-      }
 
-      const desiredPos = new THREE.Vector3(
+      _camOrigin.set(x, targetY, z);
+      _camDesired.set(
         x + dirX * d,
         targetY + dirY * d + 0.35,
         z + dirZ * d
       );
-      const camGround = floor(desiredPos.x, desiredPos.z, foot + 0.5);
+
+      // Shoot outward from player head/pivot toward desiredPos, clamping to closest solid obstacle!
+      const obstructed = resolveCameraCollision(
+        _camOrigin, _camDesired, 0.75, 0.40, floor, foot, true
+      );
+
+      const camGround = floor(_camDesired.x, _camDesired.z, foot + 0.5);
       if (Number.isFinite(camGround)) {
-        desiredPos.y = Math.max(desiredPos.y, camGround + 0.48);
+        _camDesired.y = Math.max(_camDesired.y, camGround + 0.48);
       } else {
-        desiredPos.y = Math.max(desiredPos.y, foot + 0.85);
+        _camDesired.y = Math.max(_camDesired.y, foot + 0.85);
       }
 
-      const desiredTarget = new THREE.Vector3(x, targetY, z);
+      _camTarget.set(x, targetY, z);
       if (!state.camReady) {
-        state.camPos.copy(desiredPos);
-        state.camTarget.copy(desiredTarget);
+        state.camPos.copy(_camDesired);
+        state.camTarget.copy(_camTarget);
         state.camReady = true;
       } else {
-        const s = 1 - Math.exp(-dt * 15);
-        state.camPos.lerp(desiredPos, s);
-        state.camTarget.lerp(desiredTarget, s);
+        // Snap inward immediately when blocked by a wall (zero 1-frame wall clip), ease outward smoothly!
+        const curD2 = state.camPos.distanceToSquared(_camOrigin);
+        const desD2 = _camDesired.distanceToSquared(_camOrigin);
+        if (obstructed && desD2 < curD2) {
+          state.camPos.copy(_camDesired);
+        } else {
+          state.camPos.lerp(_camDesired, 1 - Math.exp(-dt * 15));
+        }
+        state.camTarget.lerp(_camTarget, 1 - Math.exp(-dt * 15));
       }
       cam.position.copy(state.camPos);
       cam.lookAt(state.camTarget);
 
       // Keep smooth animation loop alive while walking, debris tumbling, or camera settling
-      return vfxActive || state.smoothSpeed > 0.04 || state.camPos.distanceToSquared(desiredPos) > 1e-4;
+      return vfxActive || state.smoothSpeed > 0.04 || state.camPos.distanceToSquared(_camDesired) > 1e-4;
     }
 
     // 3. First-Person Walk (hide avatar; parked Dayun truck & demolition debris remain visible!)
@@ -2126,6 +2308,8 @@ function initExtras() {
         state.driving = false;
         state.tSpeed = 0;
       }
+      state.truckOpToken++;
+      state.inStory = false;
       state.drawerOpen = false;
       state.avatarRoot.visible = false;
       state.truckRoot.visible = false;
@@ -2134,6 +2318,7 @@ function initExtras() {
     },
     onSpotJump(pos) {
       // Jumping to a campus landmark exits driving cleanly & re-anchors 3P camera
+      state.truckOpToken++;
       if (state.driving) {
         state.driving = false;
         state.tSpeed = 0;

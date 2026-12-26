@@ -13,10 +13,9 @@ import math
 import sys
 from pathlib import Path
 
-OUT_DIR = Path(r"D:\QFNU-Rizhao\work\quyuan-web-3p\campus\extras")
-WORK_DIR = Path(r"D:\QFNU-Rizhao\work\quyuan-web-3p\workflow\extras\out")
-OUT_DIR.mkdir(parents=True, exist_ok=True)
-WORK_DIR.mkdir(parents=True, exist_ok=True)
+REPO_ROOT = Path(__file__).resolve().parents[2]
+OUT_DIR = REPO_ROOT / "campus" / "extras"
+WORK_DIR = REPO_ROOT / "build" / "extras"
 
 if "--textures-only" not in sys.argv:
     import bpy
@@ -31,8 +30,10 @@ def clear_scene():
 
 
 def make_mat(name, base_color=(0.8, 0.8, 0.8, 1.0), roughness=0.55, metallic=0.0,
-             image_path=None, emission=None, emission_strength=0.0, coat=0.0):
+             image_path=None, emission=None, emission_strength=0.0, coat=0.0,
+             backface_culling=True):
     mat = bpy.data.materials.new(name=name)
+    mat.use_backface_culling = bool(backface_culling)
     nt = mat.node_tree
     bsdf = nt.nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = base_color
@@ -172,12 +173,22 @@ def create_ellipsoid(name, radii=(0.1, 0.1, 0.1), loc=(0, 0, 0), rot=(0, 0, 0),
     return link_obj(obj, parent)
 
 
-def create_tube(name, points, radii, n_u=18, mat=None, parent=None, cap_start=True, cap_end=True, round_start=False):
-    """Smooth tapered tube with optional hemispherical rounded start cap (eliminates flat shoulder seams!)."""
+def create_tube(name, points, radii, n_u=18, mat=None, parent=None, cap_start=True, cap_end=True,
+                round_start=False, closed=False):
+    """Smooth tapered tube with optional hemispherical rounded start cap or welded closed loop."""
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
     pts = [Vector(p) for p in points]
     rads = [r if isinstance(r, (tuple, list)) else (r, r) for r in radii]
+
+    if closed:
+        # Remove duplicated closing endpoint if caller passed pts[-1] == pts[0]
+        if len(pts) > 2 and (pts[-1] - pts[0]).length < 1e-6:
+            pts = pts[:-1]
+            rads = rads[:-1]
+        cap_start = False
+        cap_end = False
+        round_start = False
 
     # Optionally prepend 3 rounded dome rings at start so shoulder joins seamlessly!
     if round_start and len(pts) >= 2:
@@ -194,41 +205,71 @@ def create_tube(name, points, radii, n_u=18, mat=None, parent=None, cap_start=Tr
         pts = extra_pts + pts
         rads = extra_rads + rads
 
-    rings = []
     n = len(pts)
-    # Build stable parallel-transport frames so tubes never twist
-    t_first = (pts[1] - pts[0]).normalized()
-    ref = Vector((0, 1, 0)) if abs(t_first.y) < 0.85 else Vector((1, 0, 0))
-    u_vec = t_first.cross(ref).normalized()
-    v_vec = t_first.cross(u_vec).normalized()
-
-    for i, p in enumerate(pts):
-        if i == 0:
+    tangents = []
+    for i in range(n):
+        if closed:
+            t = (pts[(i + 1) % n] - pts[(i - 1) % n]).normalized()
+        elif i == 0:
             t = (pts[1] - pts[0]).normalized()
         elif i == n - 1:
             t = (pts[-1] - pts[-2]).normalized()
         else:
             t = (pts[i + 1] - pts[i - 1]).normalized()
-        # Re-orthogonalize frame gently
+        tangents.append(t)
+
+    # Build stable parallel-transport frames so tubes never twist
+    t_first = tangents[0]
+    ref = Vector((0, 1, 0)) if abs(t_first.y) < 0.85 else Vector((1, 0, 0))
+    u_vec = t_first.cross(ref).normalized()
+    v_vec = t_first.cross(u_vec).normalized()
+
+    frames = []
+    for i in range(n):
+        t = tangents[i]
         u_vec = (u_vec - t * u_vec.dot(t)).normalized()
         v_vec = t.cross(u_vec).normalized()
+        frames.append((u_vec.copy(), v_vec.copy()))
+
+    # For closed loops, distribute any accumulated parallel-transport holonomy twist cleanly to zero!
+    if closed and n >= 3:
+        t0 = tangents[0]
+        u_end = (u_vec - t0 * u_vec.dot(t0)).normalized()
+        u0, v0 = frames[0]
+        twist = math.atan2(u_end.dot(v0), u_end.dot(u0))
+        if abs(twist) > 1e-9:
+            adjusted = []
+            for i, (ui, vi) in enumerate(frames):
+                ang = -twist * (i / n)
+                ca, sa = math.cos(ang), math.sin(ang)
+                adjusted.append((ui * ca + vi * sa, -ui * sa + vi * ca))
+            frames = adjusted
+
+    rings = []
+    for i, p in enumerate(pts):
+        ui, vi = frames[i]
         rx, ry = rads[i]
-        # Compute normalized arc parameter v_param (0 at shoulder -> 1 at hand/foot)
-        v_param = i / max(1, n - 1)
+        v_param = i / n if closed else i / max(1, n - 1)
         ring = []
         for k in range(n_u):
             th = (k / n_u) * 2.0 * math.pi
-            co = p + u_vec * (rx * math.cos(th)) + v_vec * (ry * math.sin(th))
+            co = p + ui * (rx * math.cos(th)) + vi * (ry * math.sin(th))
             ring.append(bm.verts.new(co))
         rings.append((v_param, ring))
 
-    for i in range(n - 1):
+    seg_count = n if closed else (n - 1)
+    for i in range(seg_count):
         vf0, r0 = rings[i]
-        vf1, r1 = rings[i + 1]
+        if closed and i == n - 1:
+            vf1, r1 = 1.0, rings[0][1]
+        else:
+            vf1, r1 = rings[i + 1]
         for k in range(n_u):
             k2 = (k + 1) % n_u
+            u0 = k / n_u
+            u1 = (k + 1) / n_u
             f = bm.faces.new((r0[k], r0[k2], r1[k2], r1[k]))
-            for lp, (u, v) in zip(f.loops, [(k / n_u, vf0), (k2 / n_u, vf0), (k2 / n_u, vf1), (k / n_u, vf1)]):
+            for lp, (u, v) in zip(f.loops, [(u0, vf0), (u1, vf0), (u1, vf1), (u0, vf1)]):
                 lp[uv_layer].uv = (u, v)
 
     if cap_start:
@@ -356,14 +397,14 @@ def build_skin_yellow():
 
     create_lathe_mesh("TorsoMesh", pear_profile, n_u=48, n_v=44, mat=mat_body, parent=body_pivot)
 
-    # Head/Face (embedded gently into rounded head crown)
+    # Head/Face (embedded gently into rounded head crown; +X = anatomical LEFT facing -Y)
     head = make_empty("Head", (0, 0, 1.00), body_pivot)  # world Z = 1.34
-    for side in (-1, 1):
+    for side in (1, -1):
         ex = side * 0.106
         ey = -0.186
         ez = 0.045
         ang = side * math.radians(-22)
-        eye_g = make_empty(f"Eye_{'L' if side < 0 else 'R'}", (ex, ey, ez), head)
+        eye_g = make_empty(f"Eye_{'L' if side > 0 else 'R'}", (ex, ey, ez), head)
         eye_g.rotation_euler = (math.radians(-8), 0, ang)
         # Embedded smooth green iris ring + glossy black pupil + cute white catchlight
         create_ellipsoid(f"Iris_{side}", (0.048, 0.020, 0.052), (0, 0.008, 0), mat=mat_iris, parent=eye_g, segs=22, rings=14)
@@ -378,8 +419,8 @@ def build_skin_yellow():
         smile_rads.append(0.0062 if abs(t) < 0.85 else 0.0038)
     create_tube("Smile", smile_pts, smile_rads, n_u=10, mat=mat_mouth, parent=head)
 
-    # Articulated Stubby Arms — smooth hemispherical shoulders tucked cleanly INTO the pear slope!
-    for side, nm in ((-1, "ArmL"), (1, "ArmR")):
+    # Articulated Stubby Arms (+X = ArmL, -X = ArmR matching anatomical left & play-extras.js!)
+    for side, nm in ((1, "ArmL"), (-1, "ArmR")):
         arm_p = make_empty(nm, (side * 0.255, -0.015, 0.65), body_pivot)  # world Z = 0.99
         pts = [
             (0.0, 0.0, 0.02),
@@ -398,8 +439,8 @@ def build_skin_yellow():
             create_ellipsoid(f"{nm}_F{fi}", (0.017, 0.019, 0.034), (fx, fy, fz),
                              rot=(0.15, side * -0.15, 0), mat=mat_foot, parent=arm_p, segs=12, rings=8)
 
-    # Articulated Chubby Legs & Webbed Feet (hip tucked seamlessly inside lower belly)
-    for side, nm in ((-1, "LegL"), (1, "LegR")):
+    # Articulated Chubby Legs & Webbed Feet (+X = LegL, -X = LegR)
+    for side, nm in ((1, "LegL"), (-1, "LegR")):
         leg_p = make_empty(nm, (side * 0.170, 0.0, 0.43), root)
         pts = [
             (0.0, 0.0, 0.05),
@@ -529,123 +570,159 @@ def make_girl_textures():
 
 def create_smooth_bob_hair(mat, parent):
     """Build ONE silky-smooth sculpted asymmetric bob hair shell (zero vertical ridges!)
-    with thick double-sided rim, curved side part exposing forehead/eyes/right ear,
-    and longer sweeping left curtain matching the turnaround!
+    with watertight consistent outward winding, true inward normal offset (no crown inversion),
+    valid UVs everywhere including front rims, crown-aligned V-axis specular halo, smooth
+    C1 hem curve (no 27mm step), and clean clearance around EarL (+X).
     """
+    def smoothstep(t):
+        t = max(0.0, min(1.0, t))
+        return t * t * (3.0 - 2.0 * t)
+
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
 
     # Parameterize angle phi around head:
-    # phi = 0 is BACK (+Y), phi = -pi/2 is viewer's LEFT (-X, long sweeping curtain!),
-    # phi = +pi/2 is viewer's RIGHT (+X, tucked cleanly behind ear!), phi = ±pi is FRONT (-Y)!
-    # Sweep phi cleanly from front-left edge (-142 deg) around back (0 deg) to front-right edge (+146 deg)
-    n_u = 44
+    # phi = 0 is BACK (+Y), phi = -pi/2 is -X (viewer's left / character's right, long sweeping curtain),
+    # phi = +pi/2 is +X (viewer's right / character's EarL, tucked cleanly behind & over EarL!),
+    # phi = ±pi is FRONT (-Y).
+    n_u = 52
     n_v = 24
-    phi_min = math.radians(-144.0)  # Left curtain reaches front-left cheek smoothly!
-    phi_max = math.radians(144.0)   # Right edge frames forehead & tucks behind right ear!
+    phi_min = math.radians(-172.0)
+    phi_max = math.radians(172.0)
 
-    # Compute outer & inner shell vertices to give the bob realistic plush hair thickness (~2.5 cm)
-    outer_grid = []
-    inner_grid = []
-    crown_outer = bm.verts.new((0.02, 0.015, 0.448))
-    crown_inner = bm.verts.new((0.02, 0.015, 0.415))
+    crown_outer_co = Vector((0.0, 0.012, 0.448))
+    crown_inner_co = Vector((0.0, 0.012, 0.428))
 
+    # 1. Sample smooth outer shell positions first so inner shell can be offset smoothly inward
+    outer_pts = []
+    crown_rs = []
+    vfs = []
     for iv in range(1, n_v + 1):
-        vf = iv / n_v  # 0 = crown top -> 1 = bottom hem of bob!
-        o_row = []
-        i_row = []
+        vf = iv / n_v  # 0 = crown top -> 1 = bottom hem
+        vfs.append(vf)
+        crown_r = math.sin(min(1.0, vf * 2.4) * math.pi * 0.5) ** 0.72
+        crown_rs.append(crown_r)
+        hem_curl = 1.0 - 0.10 * (max(0.0, vf - 0.72) / 0.28) ** 1.5
+        row_pts = []
         for iu in range(n_u):
-            uf = iu / (n_u - 1)  # 0 = front-left edge -> 0.5 = back -> 1 = front-right edge
+            uf = iu / (n_u - 1)
             phi = phi_min + uf * (phi_max - phi_min)
             sx = math.sin(phi)
             cy = math.cos(phi)  # +1 at back (+Y), -1 at front (-Y)
 
-            # Bottom z of bob varies smoothly around head:
-            # - Front-left curtain (phi in -144..-70): hangs low to chin z = 0.005!
-            # - Back bob (phi in -70..+65): sleek straight bob hem at z = 0.032!
-            # - Right side (phi in +65..+144): arcs cleanly UP & behind ear so right ear peeks out,
-            #   and forehead-right side-part stays high above eyebrows (z = 0.30 at front-right)!
-            if phi < math.radians(-50):
-                # Left sweeping side curtain: stays low to chin, curving gracefully near forehead at tip
-                t_edge = max(0.0, (-math.radians(115) - phi) / math.radians(29))
-                z_hem = 0.005 + 0.095 * (t_edge ** 2.2)
-            elif phi < math.radians(60):
+            # Smooth C1 hem height z_hem(phi):
+            # - Front-left forehead curve (-172..-115 deg): rises smoothly to hairline z=0.335 over brow
+            # - Long curtain (-115..-65 deg) transitions smoothly across -65..-35 deg to back bob (0.032)
+            # - EarL side (+54..+82 deg) arches smoothly behind and over EarL (Z_max=0.225, Y<=0.029)
+            #   reaching Z >= 0.248 before phi = 82 deg (behind EarL) and rising to hairline 0.340 over brow.
+            if phi < math.radians(-115):
+                t_edge = (-math.radians(115) - phi) / math.radians(57)
+                z_hem = 0.005 + 0.330 * smoothstep(t_edge)
+            elif phi < math.radians(-65):
+                z_hem = 0.005
+            elif phi < math.radians(-35):
+                z_hem = 0.005 + 0.027 * smoothstep((phi - math.radians(-65)) / math.radians(30))
+            elif phi < math.radians(54):
                 z_hem = 0.032
+            elif phi < math.radians(82):
+                z_hem = 0.032 + 0.216 * smoothstep((phi - math.radians(54)) / math.radians(28))
             else:
-                # Right side: tuck gently around ear (phi~90 -> z=0.075), rise cleanly over right brow (phi~144 -> z=0.31)
-                t_r = (phi - math.radians(60)) / math.radians(84)
-                z_hem = 0.032 + 0.055 * min(1.0, t_r * 2.0) + 0.225 * (max(0.0, t_r - 0.32) / 0.68) ** 1.6
+                z_hem = 0.248 + 0.092 * smoothstep((phi - math.radians(82)) / math.radians(90))
 
-            # Smooth vertical drop from crown (0.448) to z_hem
             z = 0.448 - (0.448 - z_hem) * (vf ** 1.08)
-
-            # Radial fullness: smooth spherical crown -> plush rounded bob cheek volume -> gentle inward curl at hem!
-            crown_r = math.sin(min(1.0, vf * 2.4) * math.pi * 0.5) ** 0.72
-            hem_curl = 1.0 - 0.10 * (max(0.0, vf - 0.72) / 0.28) ** 1.5
-            # Left sweeping curtain flares slightly fuller & forward
-            left_full = 1.05 if phi < math.radians(-45) else 1.0
+            left_full = 1.05 - 0.05 * smoothstep((phi - math.radians(-60)) / math.radians(30))
             rx = 0.224 * crown_r * hem_curl * left_full
             ry = 0.214 * crown_r * hem_curl
+            y_off = 0.012 - 0.010 * max(0.0, (-phi - 1.2) / 1.8)
+            row_pts.append(Vector((rx * sx, y_off + ry * cy, z)))
+        outer_pts.append(row_pts)
 
-            # Slight back offset so face stays completely unobstructed, pulling gently forward at left curtain!
-            y_off = 0.018 - 0.014 * max(0.0, (-phi - 1.2) / 1.3)
-            xo = rx * sx
-            yo = y_off + ry * cy
-            o_row.append(bm.verts.new((xo, yo, z)))
-
-            # Inner shell inset by ~2.4 cm (keeps head enclosed with plush thickness)
-            thick = 0.024 * (0.4 + 0.6 * crown_r)
-            xi = max(0.0, rx - thick) * sx
-            yi = y_off + max(0.0, ry - thick) * cy
-            zi = z + 0.006 * (1.0 - vf)
-            i_row.append(bm.verts.new((xi, yi, zi)))
-
+    # 2. Offset inner shell strictly inward along convex capsule normal around head center (0, 0.012, 0.21):
+    #    - Above z=0.21: outward sphere direction from (0, 0.012, 0.21) (always points +Z at crown -> inner goes -Z!)
+    #    - Below z=0.21: horizontal radial outward direction (clean cylinder inset, flat hem, zero caustic folds!)
+    crown_outer = bm.verts.new(crown_outer_co)
+    crown_inner = bm.verts.new(crown_inner_co)
+    outer_grid = []
+    inner_grid = []
+    for iv in range(n_v):
+        vf = vfs[iv]
+        crown_r = crown_rs[iv]
+        thick = 0.018 * (0.65 + 0.35 * crown_r)
+        o_row = []
+        i_row = []
+        for iu in range(n_u):
+            p = outer_pts[iv][iu]
+            d_out = Vector((p.x, p.y - 0.012, max(0.0, p.z - 0.21)))
+            if d_out.length_squared > 1e-12:
+                d_out.normalize()
+            else:
+                d_out = Vector((0.0, 0.0, 1.0))
+            pi = p - d_out * thick
+            o_row.append(bm.verts.new(p))
+            i_row.append(bm.verts.new(pi))
         outer_grid.append((vf, o_row))
         inner_grid.append((vf, i_row))
 
-    # Build outer surface faces
-    # Crown fan
-    _, o0 = outer_grid[0]
+    def set_uvs(face, coords):
+        for lp, uv in zip(face.loops, coords):
+            lp[uv_layer].uv = uv
+
+    # 3. Outer surface faces (wound OUTWARD: T_u x T_v; V = 1 - vf so PIL top halo sits at upper crown!)
+    vf_first, o0 = outer_grid[0]
+    v_first = 1.0 - vf_first
     for iu in range(n_u - 1):
-        f = bm.faces.new((crown_outer, o0[iu], o0[iu + 1]))
-        for lp in f.loops:
-            lp[uv_layer].uv = (iu / n_u, 0.05)
+        u0 = iu / (n_u - 1)
+        u1 = (iu + 1) / (n_u - 1)
+        f = bm.faces.new((crown_outer, o0[iu + 1], o0[iu]))
+        set_uvs(f, [(0.5 * (u0 + u1), 1.0), (u1, v_first), (u0, v_first)])
     for iv in range(n_v - 1):
         vf0, ra = outer_grid[iv]
         vf1, rb = outer_grid[iv + 1]
+        v0, v1 = 1.0 - vf0, 1.0 - vf1
         for iu in range(n_u - 1):
-            f = bm.faces.new((ra[iu], rb[iu], rb[iu + 1], ra[iu + 1]))
-            for lp, (u, v) in zip(f.loops, [(iu / n_u, vf0), (iu / n_u, vf1), ((iu + 1) / n_u, vf1), ((iu + 1) / n_u, vf0)]):
-                lp[uv_layer].uv = (u, v)
+            u0 = iu / (n_u - 1)
+            u1 = (iu + 1) / (n_u - 1)
+            f = bm.faces.new((ra[iu], ra[iu + 1], rb[iu + 1], rb[iu]))
+            set_uvs(f, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
 
-    # Inner surface faces (reversed winding)
+    # 4. Inner surface faces (wound INWARD into head cavity = outward from solid hair volume)
     _, i0 = inner_grid[0]
     for iu in range(n_u - 1):
-        f = bm.faces.new((crown_inner, i0[iu + 1], i0[iu]))
-        for lp in f.loops:
-            lp[uv_layer].uv = (0.5, 0.9)
+        u0 = iu / (n_u - 1)
+        u1 = (iu + 1) / (n_u - 1)
+        f = bm.faces.new((crown_inner, i0[iu], i0[iu + 1]))
+        set_uvs(f, [(0.5 * (u0 + u1), 0.12), (u0, 0.10), (u1, 0.10)])
     for iv in range(n_v - 1):
         vf0, ra = inner_grid[iv]
         vf1, rb = inner_grid[iv + 1]
+        v0, v1 = 0.02 + 0.16 * (1.0 - vf0), 0.02 + 0.16 * (1.0 - vf1)
         for iu in range(n_u - 1):
-            f = bm.faces.new((ra[iu], ra[iu + 1], rb[iu + 1], rb[iu]))
-            for lp in f.loops:
-                lp[uv_layer].uv = (0.5, 0.9)
+            u0 = iu / (n_u - 1)
+            u1 = (iu + 1) / (n_u - 1)
+            f = bm.faces.new((ra[iu], rb[iu], rb[iu + 1], ra[iu + 1]))
+            set_uvs(f, [(u0, v0), (u0, v1), (u1, v1), (u1, v0)])
 
-    # Stitch bottom hem + left edge + right edge smoothly so hair has plush solid edge!
+    # 5. Bottom hem rim (wound DOWNWARD = outward from solid hair volume)
     _, olast = outer_grid[-1]
     _, ilast = inner_grid[-1]
     for iu in range(n_u - 1):
-        f = bm.faces.new((olast[iu], ilast[iu], ilast[iu + 1], olast[iu + 1]))
-        for lp in f.loops:
-            lp[uv_layer].uv = (iu / n_u, 0.98)
+        u0 = iu / (n_u - 1)
+        u1 = (iu + 1) / (n_u - 1)
+        f = bm.faces.new((olast[iu], olast[iu + 1], ilast[iu + 1], ilast[iu]))
+        set_uvs(f, [(u0, 0.02), (u1, 0.02), (u1, 0.06), (u0, 0.06)])
 
-    # Left front edge (iu = 0) and Right front edge (iu = n_u - 1)
-    bm.faces.new((crown_outer, crown_inner, inner_grid[0][1][0], outer_grid[0][1][0]))
-    bm.faces.new((crown_outer, outer_grid[0][1][-1], inner_grid[0][1][-1], crown_inner))
+    # 6. Left front rim (iu = 0) and Right front rim (iu = n_u - 1) with valid UVs & outward winding!
+    f_lt = bm.faces.new((crown_outer, outer_grid[0][1][0], inner_grid[0][1][0], crown_inner))
+    set_uvs(f_lt, [(0.02, 1.0), (0.02, v_first), (0.06, v_first), (0.06, 1.0)])
+    f_rt = bm.faces.new((crown_outer, crown_inner, inner_grid[0][1][-1], outer_grid[0][1][-1]))
+    set_uvs(f_rt, [(0.98, 1.0), (0.94, 1.0), (0.94, v_first), (0.98, v_first)])
     for iv in range(n_v - 1):
-        bm.faces.new((outer_grid[iv][1][0], inner_grid[iv][1][0], inner_grid[iv + 1][1][0], outer_grid[iv + 1][1][0]))
-        bm.faces.new((outer_grid[iv][1][-1], outer_grid[iv + 1][1][-1], inner_grid[iv + 1][1][-1], inner_grid[iv][1][-1]))
+        v0 = 1.0 - outer_grid[iv][0]
+        v1 = 1.0 - outer_grid[iv + 1][0]
+        f_l = bm.faces.new((outer_grid[iv][1][0], outer_grid[iv + 1][1][0], inner_grid[iv + 1][1][0], inner_grid[iv][1][0]))
+        set_uvs(f_l, [(0.02, v0), (0.02, v1), (0.06, v1), (0.06, v0)])
+        f_r = bm.faces.new((outer_grid[iv][1][-1], inner_grid[iv][1][-1], inner_grid[iv + 1][1][-1], outer_grid[iv + 1][1][-1]))
+        set_uvs(f_r, [(0.98, v0), (0.94, v0), (0.94, v1), (0.98, v1)])
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new("BobHairShell")
@@ -706,17 +783,17 @@ def build_skin_girl():
         create_ellipsoid(f"Btn_{bi}", (0.012, 0.008, 0.012), (0.018, -0.120 - bi * 0.008, bz),
                          mat=mat_btn, parent=body_pivot, segs=12, rings=8)
 
-    # --- Sleeker Cozy Knitted Red Scarf ---
+    # --- Sleeker Cozy Knitted Red Scarf (welded closed loops, 0mm seam gap!) ---
     for ri, (rz, rad_x, rad_y, tube_r) in enumerate([
         (0.425, 0.112, 0.104, 0.034),
         (0.460, 0.104, 0.098, 0.032),
     ]):
         pts, rads = [], []
-        for k in range(25):
+        for k in range(24):
             th = (k / 24.0) * 2.0 * math.pi
             pts.append((rad_x * math.cos(th), rad_y * math.sin(th) - 0.005, rz + math.sin(th) * 0.008 * (1 if ri == 0 else -1)))
             rads.append((tube_r, tube_r * 0.82))
-        create_tube(f"ScarfWrap_{ri}", pts, rads, n_u=14, mat=mat_scarf, parent=body_pivot, cap_start=False, cap_end=False)
+        create_tube(f"ScarfWrap_{ri}", pts, rads, n_u=14, mat=mat_scarf, parent=body_pivot, closed=True)
 
     create_tube("ScarfTailA", [
         (-0.022, -0.112, 0.425),
@@ -765,8 +842,8 @@ def build_skin_girl():
     ], [(0.030, 0.022), (0.036, 0.024), (0.042, 0.028), (0.044, 0.032), (0.040, 0.030), (0.026, 0.020)],
     n_u=16, mat=mat_hair, parent=head, round_start=True)
 
-    # --- Articulated Arms with Rounded Seamless Coat Shoulders ---
-    for side, nm in ((-1, "ArmL"), (1, "ArmR")):
+    # --- Articulated Arms with Rounded Seamless Coat Shoulders (+X = ArmL, -X = ArmR) ---
+    for side, nm in ((1, "ArmL"), (-1, "ArmR")):
         arm_p = make_empty(nm, (side * 0.158, 0.0, 0.395), body_pivot)
         pts = [
             (0.0, 0.0, 0.0),
@@ -780,8 +857,8 @@ def build_skin_girl():
                          (side * 0.120, -0.016, -0.484),
                          rot=(0.05, side * -0.18, 0), mat=mat_skin, parent=arm_p, segs=14, rings=10)
 
-    # --- Articulated Legs & Crisp White Sneakers ---
-    for side, nm in ((-1, "LegL"), (1, "LegR")):
+    # --- Articulated Legs & Crisp White Sneakers (+X = LegL, -X = LegR) ---
+    for side, nm in ((1, "LegL"), (-1, "LegR")):
         leg_p = make_empty(nm, (side * 0.086, 0.0, 0.60), root)
         pts = [
             (0.0, 0.0, 0.02),
@@ -876,7 +953,9 @@ def render_qa_sheet(glb_yellow, glb_girl):
     print(f"[QA RENDER] {qa_png}")
 
 
-if __name__ == "__main__":
+def main():
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
     if "--textures-only" in sys.argv:
         make_yellow_textures()
         make_girl_textures()
@@ -884,4 +963,9 @@ if __name__ == "__main__":
     else:
         gy = build_skin_yellow()
         gg = build_skin_girl()
-        render_qa_sheet(gy, gg)
+        if "--no-qa" not in sys.argv:
+            render_qa_sheet(gy, gg)
+
+
+if __name__ == "__main__":
+    main()

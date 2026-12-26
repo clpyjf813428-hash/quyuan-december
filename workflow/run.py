@@ -63,6 +63,9 @@ def main():
     args=p.parse_args()
     if not __debug__:
         raise SystemExit('Run without Python optimization flags')
+    if args.action=='build':
+        if args.output.is_symlink() or args.output.exists():
+            raise SystemExit(f'Output already exists. Select a fresh --output path: {args.output}')
     out=args.output.resolve()
     inputs=args.inputs.resolve()
     if args.action=='build':

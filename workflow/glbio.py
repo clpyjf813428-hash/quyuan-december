@@ -39,6 +39,7 @@ def apply(t,x):
 class Document:
     def __init__(self,path):
         self.path=Path(path)
+        self.data=None
         with self.path.open('rb') as f:
             magic,ver,total,js,tag=struct.unpack('<4sIII4s',f.read(20))
             check((magic,ver,tag)==(b'glTF',2,b'JSON') and self.path.stat().st_size==total, f'Invalid or incomplete GLB {path}')
@@ -47,19 +48,38 @@ class Document:
             self.offset=28+js
             check(tag==b'BIN\0' and self.offset+size==total,'Expected one embedded buffer')
             self.data=mmap.mmap(f.fileno(),0,access=mmap.ACCESS_READ)
-        g=self.g
-        check(len(g['buffers'])==1 and 'uri' not in g['buffers'][0] and 0<=size-g['buffers'][0]['byteLength']<=3,'Buffer length')
-        check(len(g['scenes'])==1 and not any(g.get(k) for k in ('animations','skins','cameras','extensions')),'Expected one static mesh scene')
-        self.roots=g['scenes'][0]['nodes']; self.nodes=g['nodes'];self.patches={}
-        self.world={};self.parent={}
-        def walk(i,t,p=None):
-            check(i not in self.world,f'Cycle or repeated child {i}')
-            self.parent[i]=p
-            n=self.nodes[i]
-            self.world[i]=tt=t@matrix(n)
-            for j in n.get('children',[]):walk(j,tt,i)
-        for i in self.roots:walk(i,np.eye(4))
-        self.ids={self.nodes[i]['name']:i for i in self.roots}
+        try:
+            g=self.g
+            check(len(g['buffers'])==1 and 'uri' not in g['buffers'][0] and 0<=size-g['buffers'][0]['byteLength']<=3,'Buffer length')
+            self.bin_size=g['buffers'][0]['byteLength']
+            for idx,bv in enumerate(g.get('bufferViews',[])):
+                check(bv.get('buffer',0)==0,f'Unsupported buffer index in bufferView {idx}')
+                bv_off=bv.get('byteOffset',0);bv_len=bv.get('byteLength',-1)
+                check(isinstance(bv_off,int) and isinstance(bv_len,int) and bv_off>=0 and bv_len>=0 and bv_off+bv_len<=self.bin_size and self.offset+bv_off+bv_len<=len(self.data),f'bufferView {idx} out of bounds')
+            check(len(g['scenes'])==1 and not any(g.get(k) for k in ('animations','skins','cameras','extensions')),'Expected one static mesh scene')
+            self.roots=g['scenes'][0]['nodes']; self.nodes=g['nodes'];self.patches={}
+            self.world={};self.parent={}
+            def walk(i,t,p=None):
+                check(i not in self.world,f'Cycle or repeated child {i}')
+                self.parent[i]=p
+                n=self.nodes[i]
+                self.world[i]=tt=t@matrix(n)
+                for j in n.get('children',[]):walk(j,tt,i)
+            for i in self.roots:walk(i,np.eye(4))
+            self.ids={self.nodes[i]['name']:i for i in self.roots}
+        except Exception:
+            self.close()
+            raise
+
+    def close(self):
+        if self.data is not None and not self.data.closed:
+            try:
+                self.data.close()
+            except BufferError:
+                pass
+    def __enter__(self):return self
+    def __exit__(self,*exc):self.close()
+    def __del__(self):self.close()
 
     def mesh(self,i):return self.g['meshes'][self.nodes[i]['mesh']]
     def prims(self,i):return self.mesh(i)['primitives']
@@ -67,11 +87,13 @@ class Document:
         if i in self.patches:return self.patches[i]
         a=self.g['accessors'][i]; view=self.g['bufferViews'][a['bufferView']]
         check('sparse' not in a and 'byteStride' not in view and not a.get('byteOffset',0),'Expected tightly packed accessors')
+        bv_off=view.get('byteOffset',0);bv_len=view['byteLength']
+        check(bv_off>=0 and bv_len>=0 and bv_off+bv_len<=self.bin_size and self.offset+bv_off+bv_len<=len(self.data),'bufferView out of bounds')
         count=a['count']; dim=DIMS[a['type']]
         dtype=np.dtype(TYPES[a['componentType']])
-        check(view['byteLength']>=count*dim*dtype.itemsize,'Accessor runs beyond end of view')
+        check(bv_len>=count*dim*dtype.itemsize,'Accessor runs beyond end of view')
         shape=(count,dim) if dim>1 else (count,)
-        return np.ndarray(shape,dtype,buffer=self.data,offset=self.offset+view.get('byteOffset',0))
+        return np.ndarray(shape,dtype,buffer=self.data,offset=self.offset+bv_off)
     def override(self,idx,x):
         a=self.g['accessors'][idx]
         self.patches[idx]=x=np.ascontiguousarray(x,dtype=TYPES[a['componentType']])
@@ -101,6 +123,9 @@ class Writer:
     def add(self,kind,obj):
         xs=self.g[kind]; xs.append(obj);return len(xs)-1
     def chunk(self,b,src,offset,size):
+        with memoryview(src) as mv:
+            src_len=mv.nbytes
+        check(isinstance(offset,int) and isinstance(size,int) and offset>=0 and size>=0 and offset+size<=src_len,f'bufferView slice out of bounds: offset={offset}, size={size}, source={src_len}')
         offset0=self.size; n=(size+3)&~3
         self.parts.append((src,offset,size,n-size));self.size+=n
         return self.add('bufferViews',dict(b,byteOffset=offset0,byteLength=size,buffer=0))
@@ -142,9 +167,12 @@ class Writer:
         elif k=='images':
             check('uri' not in obj and 'bufferView' in obj,'External image')
             bv=d.g['bufferViews'][obj['bufferView']]
-            start=d.offset+bv.get('byteOffset',0)
+            bv_off=bv.get('byteOffset',0)
             length=bv['byteLength']
-            fingerprint=(obj['mimeType'],hashlib.sha256(memoryview(d.data)[start:start+length]).digest())
+            check(bv_off>=0 and length>=0 and bv_off+length<=d.bin_size and d.offset+bv_off+length<=len(d.data),'Image bufferView out of bounds')
+            start=d.offset+bv_off
+            with memoryview(d.data) as mv:
+                fingerprint=(obj['mimeType'],hashlib.sha256(mv[start:start+length]).digest())
             if fingerprint in self.imgs:
                 self.cache[key]=self.imgs[fingerprint];self.reused+=length
                 return self.cache[key]
@@ -158,7 +186,9 @@ class Writer:
                 obj['bufferView']=self.chunk(b,x,0,x.nbytes)
             else:number(obj,'bufferViews','bufferView')
         elif k=='bufferViews':
-            j=self.chunk(obj,d.data,d.offset+obj.get('byteOffset',0),obj['byteLength'])
+            bv_off=obj.get('byteOffset',0);bv_len=obj['byteLength']
+            check(bv_off>=0 and bv_len>=0 and bv_off+bv_len<=d.bin_size and d.offset+bv_off+bv_len<=len(d.data),'Source bufferView out of bounds')
+            j=self.chunk(obj,d.data,d.offset+bv_off,bv_len)
             self.cache[key]=j;return j
         else:check(k=='samplers','Unexpected resource '+k)
         j=self.add(k,obj);self.cache[key]=j;return j
@@ -187,6 +217,16 @@ class Writer:
             f.write(struct.pack('<4sIII4s',b'glTF',2,28+len(desc)+self.size,len(desc),b'JSON'))
             f.write(desc)
             f.write(struct.pack('<I4s',self.size,b'BIN\0'))
+            written=0
             for src,i,size,pad in self.parts:
-                f.write(memoryview(src).cast('B')[i:i+size])
-                if pad:f.write(b'\0'*pad)
+                with memoryview(src) as raw_mv:
+                    with raw_mv.cast('B') as mv:
+                        check(0<=i and 0<=size and i+size<=len(mv),'bufferView slice out of bounds during save')
+                        chunk=mv[i:i+size]
+                        check(len(chunk)==size,'Truncated bufferView slice during save')
+                        f.write(chunk)
+                written+=size
+                if pad:
+                    f.write(b'\0'*pad)
+                    written+=pad
+            check(written==self.size,f'GLB BIN size mismatch: wrote {written}, expected {self.size}')

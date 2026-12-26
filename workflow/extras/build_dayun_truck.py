@@ -21,13 +21,16 @@ Conventions:
         └── WheelRL2 / WheelRR2 (spinning dual rear axle 2)
 """
 import math
+import os
+import shutil
+import subprocess
 import sys
+import warnings
 from pathlib import Path
 
-OUT_DIR = Path(r"D:\QFNU-Rizhao\work\quyuan-web-3p\campus\extras")
-WORK_DIR = Path(r"D:\QFNU-Rizhao\work\quyuan-web-3p\workflow\extras\out")
-OUT_DIR.mkdir(parents=True, exist_ok=True)
-WORK_DIR.mkdir(parents=True, exist_ok=True)
+REPO_ROOT = Path(__file__).resolve().parents[2]
+OUT_DIR = REPO_ROOT / "campus" / "extras"
+WORK_DIR = REPO_ROOT / "build" / "extras"
 
 if "--textures-only" not in sys.argv:
     import bpy
@@ -40,16 +43,74 @@ else:
 # ==============================================================================
 # CRISP DECAL TEXTURES (PIL)
 # ==============================================================================
-def load_cn_font(size, bold=True):
-    candidates = [
+_FONT_WARNED = False
+
+
+def _discover_cn_font_paths(bold=True):
+    env_font = os.environ.get("DAYUN_CN_FONT")
+    paths = []
+    if env_font:
+        paths.append(env_font)
+    # Windows
+    paths.extend([
         r"C:\Windows\Fonts\msyhbd.ttc" if bold else r"C:\Windows\Fonts\msyh.ttc",
+        r"C:\Windows\Fonts\msyh.ttc",
         r"C:\Windows\Fonts\simhei.ttf",
         r"C:\Windows\Fonts\simsun.ttc",
-    ]
-    for c in candidates:
-        if Path(c).exists():
-            return ImageFont.truetype(c, size)
-    return ImageFont.load_default()
+        r"C:\Windows\Fonts\Dengb.ttf" if bold else r"C:\Windows\Fonts\Deng.ttf",
+    ])
+    # macOS
+    paths.extend([
+        "/System/Library/Fonts/PingFang.ttc",
+        "/System/Library/Fonts/STHeiti Medium.ttc",
+        "/System/Library/Fonts/Hiragino Sans GB.ttc",
+        "/Library/Fonts/Arial Unicode.ttf",
+    ])
+    # Linux
+    paths.extend([
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc" if bold else "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc" if bold else "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc" if bold else "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+    ])
+    return paths
+
+
+def load_cn_font(size, bold=True):
+    global _FONT_WARNED
+    for c in _discover_cn_font_paths(bold=bold):
+        p = Path(c)
+        if p.is_file():
+            try:
+                return ImageFont.truetype(str(p), size)
+            except OSError:
+                continue
+    # Cross-platform fontconfig fallback on Linux/macOS
+    fc_match = shutil.which("fc-match")
+    if fc_match:
+        pattern = "sans-serif:lang=zh:weight=bold" if bold else "sans-serif:lang=zh"
+        try:
+            out = subprocess.check_output([fc_match, "-f", "%{file}", pattern], text=True, timeout=3).strip()
+            if out and Path(out).is_file():
+                return ImageFont.truetype(out, size)
+        except Exception:
+            pass
+    if not _FONT_WARNED:
+        _FONT_WARNED = True
+        msg = (
+            "No Chinese TrueType/OpenType font found (checked Windows/macOS/Linux CJK paths and fc-match). "
+            "Set DAYUN_CN_FONT=/path/to/cjk-font.ttc to render crisp Chinese truck decals; "
+            "falling back to Pillow default font which cannot render Chinese glyphs properly."
+        )
+        warnings.warn(msg, RuntimeWarning, stacklevel=2)
+        print(f"[WARN] {msg}", file=sys.stderr)
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def make_truck_textures():
@@ -174,8 +235,10 @@ def make_empty(name, location=(0, 0, 0), parent=None):
 
 
 def make_mat(name, base_color=(0.8, 0.8, 0.8, 1.0), roughness=0.45, metallic=0.0,
-             image_path=None, emission=None, emission_strength=0.0, coat=0.0, alpha=1.0):
+             image_path=None, emission=None, emission_strength=0.0, coat=0.0, alpha=1.0,
+             backface_culling=None):
     mat = bpy.data.materials.new(name=name)
+    mat.use_backface_culling = (alpha >= 1.0) if backface_culling is None else bool(backface_culling)
     nt = mat.node_tree
     bsdf = nt.nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = base_color
@@ -262,8 +325,13 @@ def add_cyl(name, radius, depth, segs=24, loc=(0, 0, 0), rot=(0, 0, 0), mat=None
     return link_obj(obj, parent)
 
 
-def build_wheel(name, loc, dual=False, parent=None, mat_tire=None, mat_rim=None, mat_hub=None):
-    """Build realistic heavy truck tire + steel wheel rim + hub bolts (radius = 0.54m, center Z = 0.54m)."""
+def build_wheel(name, loc, side_sign=None, dual=False, parent=None, mat_tire=None, mat_rim=None, mat_hub=None):
+    """Build realistic heavy truck tire + steel wheel rim + hub bolts (radius = 0.54m, center Z = 0.54m).
+
+    side_sign: +1 for left (+X) wheels, -1 for right (-X) wheels. Passing side_sign explicitly
+    prevents WheelFL/WheelFR (whose X offset lives on parent SteerFL/SteerFR) from placing
+    hubcaps and lug nuts on the inner tire face.
+    """
     w_root = make_empty(name, loc, parent)
     # Axle along X (rotate cylinder 90 deg around Y)
     rot_x = (0, math.pi * 0.5, 0)
@@ -276,7 +344,11 @@ def build_wheel(name, loc, dual=False, parent=None, mat_tire=None, mat_rim=None,
         # Chrome/silver steel rim
         add_cyl(f"{name}_Rim{i}", 0.31, 0.35, segs=22, loc=(ox, 0, 0), rot=rot_x, mat=mat_rim, parent=w_root)
     # Center hub cap + lug bolts visible on outer face
-    sign = 1 if loc[0] > 0 else -1
+    if side_sign is None:
+        ref_x = loc[0] + (parent.location.x if parent is not None else 0.0)
+        sign = 1 if ref_x >= 0 else -1
+    else:
+        sign = 1 if side_sign >= 0 else -1
     outer_x = sign * (0.36 if dual else 0.185)
     add_cyl(f"{name}_Hub", 0.14, 0.08, segs=16, loc=(outer_x, 0, 0), rot=rot_x, mat=mat_hub, parent=w_root)
     # 6 lug nuts for crisp wheel spin visibility!
@@ -340,17 +412,24 @@ def build_dayun_truck():
         add_box(f"RearFender_{sx}", (0.64, 2.48, 0.08), (sx, 2.20, 1.15), mat=mat_steel, parent=chassis)
         add_box(f"Mudflap_{sx}", (0.58, 0.04, 0.42), (sx, 3.44, 0.54), mat=mat_tire, parent=chassis)
 
-    # --- 2. Iconic Dayun Cab-Over Heavy Truck Cab (Y = -3.65 .. -1.20, Z = 0.88 .. 3.10) ---
-    # Lower cab base (below windshield: Z = 0.92 .. 1.98)
-    add_box("CabLower", (2.44, 2.38, 1.06), (0, -2.42, 1.45), bevel=0.09, mat=mat_red, parent=chassis)
+    # --- 2. Iconic Dayun Cab-Over Heavy Truck Cab (Y = -3.65 .. -1.20, Z = 0.92 .. 3.10) ---
+    # Wheel-cleared lower cab assembly (front tires span Y = -2.89..-1.81, Z = 0.00..1.08, X = ±0.885..±1.235):
+    # Upper beltline sits cleanly above front tires (Z = 1.15 .. 1.98 -> +7cm clearance!)
+    add_box("CabLower", (2.44, 2.38, 0.83), (0, -2.42, 1.565), bevel=0.07, mat=mat_red, parent=chassis)
+    # Lower front apron ahead of front wheels (Y = -3.61 .. -2.99 -> +10cm ahead of front tires)
+    add_box("CabLowerFront", (2.44, 0.62, 0.30), (0, -3.30, 1.07), bevel=0.05, mat=mat_red, parent=chassis)
+    # Lower rear skirt behind front wheels (Y = -1.71 .. -1.23 -> +10cm behind front tires)
+    add_box("CabLowerRear", (2.44, 0.48, 0.30), (0, -1.47, 1.07), bevel=0.04, mat=mat_red, parent=chassis)
+    # Inner engine tunnel between front wheels (X = -0.60 .. +0.60 -> +28.5cm lateral clearance to tires)
+    add_box("CabEngineTunnel", (1.20, 1.40, 0.28), (0, -2.35, 1.06), bevel=0.03, mat=mat_red_dark, parent=chassis)
     # Cab back wall (solid behind driver: Y = -1.32, Z = 1.92 .. 3.04)
     add_box("CabBack", (2.42, 0.30, 1.14), (0, -1.38, 2.49), bevel=0.06, mat=mat_red, parent=chassis)
     # Cab roof (Z = 2.94 .. 3.12)
     add_box("CabRoof", (2.42, 2.32, 0.20), (0, -2.42, 3.00), bevel=0.07, mat=mat_red, parent=chassis)
     # Sleek aerodynamic roof wind fairing (connects cab roof smoothly up to cargo box height Z = 3.68!)
     add_box("RoofFairing", (2.34, 1.55, 0.62), (0, -1.96, 3.32), rot=(math.radians(17), 0, 0), bevel=0.08, mat=mat_red, parent=chassis)
-    # Sun visor brow over windshield + 3 glowing amber clearance lights
-    add_box("SunVisor", (2.40, 0.26, 0.14), (0, -3.62, 2.93), rot=(math.radians(-16), 0, 0), bevel=0.03, mat=mat_red_dark, parent=chassis)
+    # Sun visor brow over windshield (+X rot tilts forward -Y edge downward over windshield!) + 3 amber lights
+    add_box("SunVisor", (2.40, 0.26, 0.14), (0, -3.62, 2.93), rot=(math.radians(16), 0, 0), bevel=0.03, mat=mat_red_dark, parent=chassis)
     for mx in (-0.75, 0.0, 0.75):
         add_box(f"RoofMarker_{mx}", (0.14, 0.06, 0.055), (mx, -3.57, 3.08), mat=mat_amber, parent=chassis)
 
@@ -358,43 +437,50 @@ def build_dayun_truck():
     for sx in (-1.14, 1.14):
         add_box(f"APillar_{sx}", (0.13, 0.16, 1.08), (sx, -3.48, 2.47), rot=(math.radians(-5), 0, 0), bevel=0.02, mat=mat_red, parent=chassis)
         add_box(f"BPillar_{sx}", (0.13, 0.24, 1.08), (sx, -1.92, 2.47), bevel=0.02, mat=mat_red, parent=chassis)
-        # Side door step recess + door handle
-        add_box(f"DoorStep_{sx}", (0.16, 0.68, 0.24), (sx * 1.02, -2.52, 0.80), mat=mat_steel, parent=chassis)
+        # Side door entry step behind front wheel arch (Y = -1.68..-1.24 -> +13cm clear of front tire rear -1.81)
+        add_box(f"DoorStep_{sx}", (0.18, 0.44, 0.24), (sx * 1.01, -1.46, 0.78), mat=mat_steel, parent=chassis)
         add_box(f"DoorHandle_{sx}", (0.06, 0.22, 0.06), (sx * 1.08, -2.08, 1.62), mat=mat_grille, parent=chassis)
         # Tall iconic heavy-truck dual side mirrors on chrome arms!
         add_box(f"MirrorArmTop_{sx}", (0.34, 0.04, 0.04), (sx * 1.18, -3.30, 2.72), mat=mat_steel, parent=chassis)
         add_box(f"MirrorArmBot_{sx}", (0.34, 0.04, 0.04), (sx * 1.18, -3.30, 2.15), mat=mat_steel, parent=chassis)
         add_box(f"MirrorHead_{sx}", (0.11, 0.14, 0.56), (sx * 1.32, -3.32, 2.44), bevel=0.025, mat=mat_grille, parent=chassis)
-        # Front wheel arch fenders
-        add_box(f"FrontArch_{sx}", (0.28, 1.38, 0.16), (sx * 1.04, -2.35, 1.16), bevel=0.03, mat=mat_grille, parent=chassis)
+        # Front wheel arch fenders (Z = 1.12..1.26 -> +4cm clear above front tire top 1.08)
+        add_box(f"FrontArch_{sx}", (0.28, 1.34, 0.14), (sx * 1.04, -2.35, 1.19), bevel=0.03, mat=mat_grille, parent=chassis)
 
     # Semi-transparent tinted panoramic windshield & side door glass
     add_box("Windshield", (2.18, 0.04, 0.96), (0, -3.50, 2.46), rot=(math.radians(-5), 0, 0), mat=mat_glass, parent=chassis)
     for sx in (-1.18, 1.18):
         add_box(f"SideGlass_{sx}", (0.03, 1.36, 0.90), (sx, -2.72, 2.46), mat=mat_glass, parent=chassis)
 
-    # Cab Interior (dashboard, steering wheel, seats, and DriverSeat anchor at left-hand drive X = -0.56!)
-    # Note: In Blender -Y forward, driver's LEFT side is -X (since looking toward -Y, left is -X? WAIT: check right-hand rule!)
-    # Check: Forward = (0, -1, 0), Up = (0, 0, 1). Right = Forward x Up = (0,-1,0)x(0,0,1) = (-1, 0, 0)!!
-    # WHOA!! Good catch!! When facing -Y (forward), RIGHT is -X and LEFT is +X!
-    # Wait: in Three.js after glTF export (x' = x, y' = z, z' = -y): Forward is +Z, Up is +Y, so Right = Forward x Up = (0,0,1)x(0,1,0) = (-1,0,0), LEFT = +X!!
-    # So Chinese Left-Hand Drive (左舵) driver sits on the LEFT side = +X = +0.55!!
+    # Cab Interior (dashboard, steering wheel, seats, and DriverSeat anchor at left-hand drive X = +0.56!)
+    # Note: In Blender -Y forward, +Z up -> Right = Forward x Up = (-1, 0, 0) = -X, LEFT = +X.
+    # In Three.js after glTF export (x' = x, y' = z, z' = -y): Forward = +Z, Up = +Y, LEFT = +X.
+    # Chinese Left-Hand Drive (左舵) driver sits on the LEFT side = +X = +0.56.
     add_box("Dashboard", (2.14, 0.52, 0.34), (0, -3.22, 1.88), mat=mat_interior, parent=chassis)
-    # Steering column & wheel on Left-Hand Drive side (+X = +0.56)
-    add_cyl("SteerColumn", 0.035, 0.42, segs=12, loc=(0.56, -3.02, 2.02), rot=(math.radians(52), 0, 0), mat=mat_steel, parent=chassis)
-    # Steering wheel rim (torus-like ring built with 12 segments)
-    sw_c = make_empty("SteeringWheel", (0.56, -2.86, 2.15), chassis)
-    sw_c.rotation_euler = (math.radians(52), 0, 0)
+    # Steering column & wheel on Left-Hand Drive side (+X = +0.56):
+    # -X rotation tilts local +Z backward (+Y) and up (+Z) toward driver, connecting dashboard to wheel coaxially!
+    steer_tilt = math.radians(-51)
+    col_loc = (0.56, -3.02, 2.02)
+    col_half = 0.21
+    add_cyl("SteerColumn", 0.035, col_half * 2.0, segs=12, loc=col_loc, rot=(steer_tilt, 0, 0), mat=mat_steel, parent=chassis)
+    # Steering wheel rim mounted cleanly at the top end of SteerColumn facing the driver
+    sw_loc = (
+        col_loc[0],
+        col_loc[1] - col_half * math.sin(steer_tilt),
+        col_loc[2] + col_half * math.cos(steer_tilt),
+    )
+    sw_c = make_empty("SteeringWheel", sw_loc, chassis)
+    sw_c.rotation_euler = (steer_tilt, 0, 0)
     for k in range(12):
         ang = k * (2 * math.pi / 12)
         add_box(f"SWRim_{k}", (0.045, 0.095, 0.04), (0.22 * math.cos(ang), 0.22 * math.sin(ang), 0),
                 rot=(0, 0, ang), mat=mat_grille, parent=sw_c)
     add_cyl("SWHub", 0.065, 0.05, segs=12, loc=(0, 0, 0), mat=mat_grille, parent=sw_c)
 
-    # Driver seat (+X = +0.56) and Passenger seat (-X = -0.56)
+    # Driver seat (+X = +0.56) and Passenger seat (-X = -0.56): -X rotation reclines seatback slightly backward (+Y)
     for sx, nm in ((0.56, "DriverSeat"), (-0.56, "PassSeat")):
         add_box(f"{nm}_Base", (0.54, 0.52, 0.14), (sx, -2.28, 1.72), bevel=0.03, mat=mat_seat, parent=chassis)
-        add_box(f"{nm}_Back", (0.52, 0.14, 0.72), (sx, -2.02, 2.12), rot=(math.radians(8), 0, 0), bevel=0.03, mat=mat_seat, parent=chassis)
+        add_box(f"{nm}_Back", (0.52, 0.14, 0.72), (sx, -2.00, 2.10), rot=(math.radians(-8), 0, 0), bevel=0.03, mat=mat_seat, parent=chassis)
     # Exact empty anchor where Three.js mounts the player's chosen 3D skin when driving!
     make_empty("DriverSeatAnchor", (0.56, -2.32, 1.38), chassis)
 
@@ -438,15 +524,15 @@ def build_dayun_truck():
     # --- 5. Six Heavy Truck Wheels (2 Steerable Front + 4 Dual-Axle Rear!) ---
     # Wheel center Z = 0.54 -> tire bottom rests cleanly at Z = 0.00!
     steer_fl = make_empty("SteerFL", (1.06, -2.35, 0.54), root)
-    build_wheel("WheelFL", (0, 0, 0), dual=False, parent=steer_fl, mat_tire=mat_tire, mat_rim=mat_chrome, mat_hub=mat_steel)
+    build_wheel("WheelFL", (0, 0, 0), side_sign=1, dual=False, parent=steer_fl, mat_tire=mat_tire, mat_rim=mat_chrome, mat_hub=mat_steel)
 
     steer_fr = make_empty("SteerFR", (-1.06, -2.35, 0.54), root)
-    build_wheel("WheelFR", (0, 0, 0), dual=False, parent=steer_fr, mat_tire=mat_tire, mat_rim=mat_chrome, mat_hub=mat_steel)
+    build_wheel("WheelFR", (0, 0, 0), side_sign=-1, dual=False, parent=steer_fr, mat_tire=mat_tire, mat_rim=mat_chrome, mat_hub=mat_steel)
 
-    build_wheel("WheelRL1", (0.94, 1.55, 0.54), dual=True, parent=root, mat_tire=mat_tire, mat_rim=mat_chrome, mat_hub=mat_steel)
-    build_wheel("WheelRR1", (-0.94, 1.55, 0.54), dual=True, parent=root, mat_tire=mat_tire, mat_rim=mat_chrome, mat_hub=mat_steel)
-    build_wheel("WheelRL2", (0.94, 2.85, 0.54), dual=True, parent=root, mat_tire=mat_tire, mat_rim=mat_chrome, mat_hub=mat_steel)
-    build_wheel("WheelRR2", (-0.94, 2.85, 0.54), dual=True, parent=root, mat_tire=mat_tire, mat_rim=mat_chrome, mat_hub=mat_steel)
+    build_wheel("WheelRL1", (0.94, 1.55, 0.54), side_sign=1, dual=True, parent=root, mat_tire=mat_tire, mat_rim=mat_chrome, mat_hub=mat_steel)
+    build_wheel("WheelRR1", (-0.94, 1.55, 0.54), side_sign=-1, dual=True, parent=root, mat_tire=mat_tire, mat_rim=mat_chrome, mat_hub=mat_steel)
+    build_wheel("WheelRL2", (0.94, 2.85, 0.54), side_sign=1, dual=True, parent=root, mat_tire=mat_tire, mat_rim=mat_chrome, mat_hub=mat_steel)
+    build_wheel("WheelRR2", (-0.94, 2.85, 0.54), side_sign=-1, dual=True, parent=root, mat_tire=mat_tire, mat_rim=mat_chrome, mat_hub=mat_steel)
 
     glb_path = OUT_DIR / "dayun-truck.glb"
     bpy.ops.export_scene.gltf(
@@ -525,10 +611,17 @@ def render_truck_qa(glb_truck):
     print(f"[QA RENDER] {qa_png}")
 
 
-if __name__ == "__main__":
+def main():
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
     if "--textures-only" in sys.argv:
         make_truck_textures()
         print("[TRUCK TEXTURES OK]")
     else:
         gt = build_dayun_truck()
-        render_truck_qa(gt)
+        if "--no-qa" not in sys.argv:
+            render_truck_qa(gt)
+
+
+if __name__ == "__main__":
+    main()

@@ -94,12 +94,16 @@ def task(key,folder,local=False):
  with futures.ThreadPoolExecutor(max_workers=4)as pool:
   items=list(pool.map(get,range(len(parts))))
  writing=folder/(filename+'.assembling')
- with writing.open('xb')as f:
-  for p in items:
-   with p.open('rb')as s:shutil.copyfileobj(s,f,1048576)
- if sha(writing)!=full:raise IOError('Assembled ZIP did not match release')
- if final.exists():raise FileExistsError(str(final))
- writing.rename(final);print('Verified',final,full)
+ try:
+  with writing.open('xb')as f:
+   for p in items:
+    with p.open('rb')as s:shutil.copyfileobj(s,f,1048576)
+  if sha(writing)!=full:raise IOError('Assembled ZIP did not match release')
+  if final.exists():raise FileExistsError(str(final))
+  writing.rename(final);print('Verified',final,full)
+ except Exception:
+  if writing.exists():writing.unlink()
+  raise
 if __name__=='__main__':
  ap=argparse.ArgumentParser(description='Download, resume or join original release ZIPs. No automatic install.')
  ap.add_argument('what',choices=['bell','walk','all'],default='bell',nargs='?')

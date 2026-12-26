@@ -18,32 +18,41 @@ def run():
     scene=bpy.context.scene
     records=json.loads((loaded.parent/'cameras.json').read_text('utf8'))
     glb=json.loads((P/'QFNU-Rizhao-v3.1.json').read_text('utf8'))
-    assert scene['glb_sha256']==glb['sha256'] and scene.unit_settings.system=='METRIC'and scene.unit_settings.scale_length==1
-    assert len(records)==len(scene.timeline_markers)
+    if not (scene['glb_sha256']==glb['sha256'] and scene.unit_settings.system=='METRIC' and scene.unit_settings.scale_length==1):
+        raise RuntimeError(f"Scene SHA256 or metric unit mismatch: sha={scene.get('glb_sha256')}, units={scene.unit_settings.system}/{scene.unit_settings.scale_length}")
+    if len(records)!=len(scene.timeline_markers):
+        raise RuntimeError(f"Timeline marker count mismatch: records={len(records)}, markers={len(scene.timeline_markers)}")
     for r in records:
         scene.frame_set(r['frame'])
         cam=scene.camera
-        assert cam['shot_code']==r['code']and (cam.location-Vector(r['blender_xyz_m'])).length<.0005,r
+        if not (cam['shot_code']==r['code'] and (cam.location-Vector(r['blender_xyz_m'])).length<.0005):
+            raise RuntimeError(f"Camera registration mismatch for shot {r}")
         direction=cam.matrix_world.to_quaternion()@Vector((0.,0.,-1.))
-        assert direction.dot((Vector(r['target_xyz_m'])-cam.location).normalized())>.99999,r
+        if not (direction.dot((Vector(r['target_xyz_m'])-cam.location).normalized())>.99999):
+            raise RuntimeError(f"Camera aiming mismatch for shot {r}")
     roots={o.name:o for o in scene.objects if o.parent is None and o.type in {'MESH','EMPTY'}}
-    assert len(roots)==154,len(roots)
+    if len(roots)!=154:
+        raise RuntimeError(f"Expected 154 scene roots, found {len(roots)}")
     meshes=[o for o in scene.objects if o.type=='MESH']
     unique={o.data.name:o.data for o in meshes}
     tri={n:sum(max(0,k.loop_total-2)for k in me.polygons) for n,me in unique.items()}
     layout=json.loads((P/'validation/layout.json').read_text('utf8'))
     total=sum(tri[o.data.name]for o in meshes)
-    assert total==layout['triangles_with_instances'],(total,layout['triangles_with_instances'])
+    if total!=layout['triangles_with_instances']:
+        raise RuntimeError(f"Triangle count mismatch: total={total}, expected={layout['triangles_with_instances']}")
     anchors=json.loads((P/'placements.json').read_text('utf8'))['parts']
     for part in anchors:
         root=roots[part['group']]
         pts=[root]+list(root.children_recursive)
         delta=min((o.matrix_world.translation-Vector(part['blender_xyz_m'])).length for o in pts)
-        assert delta<.0005,(part['label'],delta)
+        if not (delta<.0005):
+            raise RuntimeError(f"Placement anchor drift for {part['label']}: delta={delta}")
     images=[img for img in bpy.data.images if img.source=='FILE' and img.users]
     broken=[img.name for img in images if not img.packed_file]
-    assert not broken,broken
-    assert len(images)>=glb['counts']['images'],len(images)
+    if broken:
+        raise RuntimeError(f"Unpacked or missing image files: {broken}")
+    if len(images)<glb['counts']['images']:
+        raise RuntimeError(f"Image count below source GLB: found={len(images)}, expected>={glb['counts']['images']}")
     def digest(p):
         with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
     summary=dict(blender=bpy.app.version_string,file=loaded.name,sha256=digest(loaded),source=scene['glb_sha256'],
@@ -56,7 +65,8 @@ def run():
     rec={r['code']:r for r in records}
     shots=list(rec)if a.stills==['all'] else a.stills
     if not set(shots)<=set(rec):raise ValueError('Unknown shot. Valid codes: '+', '.join(rec))
-    assert 128<=a.width<=8192 and 1<=a.samples<=2048
+    if not (128<=a.width<=8192 and 1<=a.samples<=2048):
+        raise RuntimeError(f"Invalid render settings: width={a.width}, samples={a.samples}")
     if a.device=='gpu':
         pref=bpy.context.preferences.addons['cycles'].preferences
         for backend in ['OPTIX','CUDA']:

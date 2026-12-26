@@ -88,7 +88,7 @@ class Front:
             s.box(x,.154,4.18,w,.07,.027,'83796f','metal')
         else:
             s.box(x,1.03,3.54,w+2.13,2.37,.27,'d2bfa8','sand')
-            for a in [-1,1]:s.box(x+a*(w*.5+.74),1.88,.15,.296,.296,3.39,'cfc4b5','sand')
+            for a in [-1,1]:s.box(x+a*(w*.5+.74),1.88,0.,.296,.296,3.54,'cfc4b5','sand')
     def stair(s,l,r,h=4*pitch):
         mid=(l+r)/2;w=r-l
         s.box(mid,-4.74,0,w,.23,h,'61534d','inside')
@@ -199,7 +199,7 @@ def makeF():
             if s is a and y>0:
                 s.span(0,18,4.06,12.18);s.stair(18,24.6);s.span(24.6,32,0,16.24);s.medal(27.6,13.38,'G');s.windows(32,L,13,service=True)
             elif s is c and y<0:
-                s.windows(0,L-27,13);s.entry(L-27,L-18.9);s.windows(L-27,L-18.9,2,1,3);s.span(L-18.9,L,4.06,12.18)
+                s.windows(0,L-27,13);s.entry(L-27,L-18.9);s.windows(L-27,L-18.9,2,1,3);s.span(L-18.9,L-.9,4.06,12.18);s.span(L-.9,L,0,16.24)
             else:s.windows(0,L,19,service=True)
             s.cap(0,L)
         for s in [b,d]:s.windows(.09,15.91,3);s.cap(.09,15.91)
