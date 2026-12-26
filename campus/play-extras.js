@@ -8,7 +8,7 @@ const SKINS = [
     id: "yellow",
     name: "小黄胖",
     tag: "圆滚滚萌宠",
-    url: "./extras/skin-yellow.glb?v=2",
+    url: "./extras/skin-yellow.glb?v=3",
     thumb: "./extras/thumb-yellow.webp?v=2",
     seatOffset: [0, 0.08, -0.02],
     seatScale: 0.72,
@@ -18,7 +18,7 @@ const SKINS = [
     id: "girl",
     name: "红围巾",
     tag: "冬日短发",
-    url: "./extras/skin-girl.glb?v=2",
+    url: "./extras/skin-girl.glb?v=3",
     thumb: "./extras/thumb-girl.webp?v=2",
     seatOffset: [0, 0.02, -0.04],
     seatScale: 0.80,
@@ -26,7 +26,7 @@ const SKINS = [
   },
 ];
 
-const TRUCK_URL = "./extras/dayun-truck.glb?v=2";
+const TRUCK_URL = "./extras/dayun-truck.glb?v=3";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));

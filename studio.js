@@ -13,7 +13,7 @@ function openBox(selector){
 }
 function syncPanel(){
  const hash=location.hash
- const target=panels.has(hash)?$(hash):null
+ const target=panels.has(hash)?$('dialog'+hash):null
  for(const d of $$('dialog[open]'))if(d!==target)d.close()
  if(!target || target.open)return
  if(hash==='#gallery'&&!$('#grid').childElementCount)gallery('all')
