@@ -26,7 +26,7 @@ function robeMotion(T,model){
       upper.forEach((key,i)=>from[i].copy(j[key].quaternion))
       blending=0
     }
-    blending=Math.min(1,blending+dt*9)
+    blending=Math.min(1,blending+dt*8)
   }
   function settle(){
     if(blending<1)upper.forEach((key,i)=>j[key].quaternion.slerp(from[i],1-ease(blending)))
@@ -108,7 +108,8 @@ function makeActor(T,fit,arena,glbs,bot) {
     const dist=Math.hypot(pivot.position.x-s.x,pivot.position.z-s.z)
     const cutting=bot&&move==='slash',delay=event?.delay||.75
     const next=move==='run'?'Run':move==='walk'?'Walk':cutting&&robe.slash?robe.slash:'Ready'
-    robe?.transition(changed&&next===clip,reset||next!==clip,dt)
+    const locoSwap=(clip==='Walk'||clip==='Run')&&(next==='Walk'||next==='Run')
+    robe?.transition(changed&&!locoSwap,reset,dt)
     if(next!==clip){if(!clip||next==='Ready'||clip==='Ready')phase=0;clip=next}
     phase=(phase+(reset?0:clip==='Ready'?dt/2.4:Math.min(dt*2.7,dist/(clip==='Run'?2.1644:1.1083))))%1
     let facing=Number.isFinite(s.yaw)?s.yaw:angle

@@ -28,6 +28,20 @@ const SKINS = [
 
 const TRUCK_URL = "./extras/dayun-truck.glb?v=3";
 
+const PASSPORT_KEY = "quyuan_passport_v1";
+const LANDMARKS = [
+  { id: "west_gate",  name: "西门",     tag: "日照校区西大门",   spot: 0,  x: -615,    z: -54.8,   r: 22 },
+  { id: "bridge",     name: "智慧桥",   tag: "西门大道跨水主桥", spot: 1,  x: -516,    z: -53.3,   r: 22 },
+  { id: "library",    name: "图书馆",   tag: "水岸红墙与玻璃连桥", spot: 4, x: -534,   z: 24,      r: 24, alt: [[-537.2, 57.25]] },
+  { id: "crest",      name: "校徽石",   tag: "中轴林荫道校徽石", spot: 11, x: -357.67, z: -31.48,  r: 22 },
+  { id: "riyue",      name: "日月广场", tag: "曲园中轴中心广场", spot: 2,  x: -186,    z: 6,       r: 22 },
+  { id: "building_c", name: "C 楼",     tag: "弧形窗格与标志门廊", spot: 3, x: -182,   z: -49,     r: 20 },
+  { id: "sun_hall",   name: "阳光会场", tag: "红柱环廊与下沉圆台", spot: 10, x: -176.01, z: -136.9, r: 24, alt: [[-186.81, -152.11]] },
+  { id: "west_track", name: "西田径场", tag: "西区标准田径操场", spot: 6,  x: -424,    z: -180,    r: 26 },
+  { id: "red_bridge", name: "红拱桥",   tag: "池畔红拱桥与水岸", spot: 21, x: -263.78, z: -221.87, r: 20 },
+  { id: "music_hall", name: "音乐厅",   tag: "东区音乐厅与连廊", spot: 13, x: 106.56,  z: -163.41, r: 24, alt: [[102.79, -174.3], [110.57, -152]] },
+];
+
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
 const lerpAngle = (a, b, t) => a + wrapAngle(b - a) * t;
@@ -46,12 +60,25 @@ function initExtras() {
   try { savedSkin = localStorage.getItem("quyuan_skin"); } catch {}
   const urlSkin = qs.get("skin");
   const validSkinIds = new Set(SKINS.map(s => s.id));
+  const validLandmarkIds = new Set(LANDMARKS.map(l => l.id));
+  const savedPassport = new Set();
+  try {
+    const raw = JSON.parse(localStorage.getItem(PASSPORT_KEY) || "[]");
+    if (Array.isArray(raw)) {
+      for (const id of raw) if (validLandmarkIds.has(id)) savedPassport.add(id);
+    }
+  } catch {}
 
   const state = {
     skinId: validSkinIds.has(urlSkin) ? urlSkin : (validSkinIds.has(savedSkin) ? savedSkin : SKINS[0].id),
     thirdPerson: qs.get("tp") === "1" || qs.get("view") === "3p" || qs.has("skin") || qs.get("truck") === "1",
     wantAutoTruck: qs.get("truck") === "1",
     drawerOpen: false,
+    passportOpen: false,
+    passportVisited: savedPassport,
+    lastPassportCheck: 0,
+    passportArmedAt: 0,
+    passportResetConfirmUntil: 0,
 
     // Character avatar runtime
     avatarRoot: new THREE.Group(),
@@ -242,6 +269,157 @@ function initExtras() {
 
   // ---- Web Audio Dayun Heavy Air Horn ("叭——！！") ----
   let audioCtx = null;
+  function playPassportChime(completed = false) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume()?.catch?.(() => {});
+      const now = audioCtx.currentTime;
+      const notes = completed
+        ? [[587.33, 0, 0.24], [739.99, 0.09, 0.24], [880.0, 0.18, 0.28], [1174.66, 0.28, 0.48]]
+        : [[587.33, 0, 0.22], [880.0, 0.11, 0.34]];
+      for (const [freq, offset, dur] of notes) {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + offset);
+        g.gain.setValueAtTime(0.0008, now + offset);
+        g.gain.linearRampToValueAtTime(completed ? 0.13 : 0.11, now + offset + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + offset + dur);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + dur + 0.02);
+      }
+    } catch {}
+  }
+
+  function savePassport() {
+    try {
+      localStorage.setItem(PASSPORT_KEY, JSON.stringify([...state.passportVisited]));
+    } catch {}
+  }
+
+  function landmarkDistance(lm, px, pz) {
+    let best = Math.hypot(px - lm.x, pz - lm.z);
+    if (lm.alt) {
+      for (let i = 0; i < lm.alt.length; i++) {
+        const d = Math.hypot(px - lm.alt[i][0], pz - lm.alt[i][1]);
+        if (d < best) best = d;
+      }
+    }
+    return best;
+  }
+
+  function markLandmarkVisited(lm) {
+    if (!lm || state.passportVisited.has(lm.id)) return false;
+    state.passportVisited.add(lm.id);
+    savePassport();
+    const count = state.passportVisited.size;
+    const total = LANDMARKS.length;
+    const completed = count >= total;
+    playPassportChime(completed);
+    if (completed) {
+      showTip(`🏆 曲园全地标通关！已集齐 ${count}/${total} 处打卡印章！`, 4200);
+    } else {
+      showTip(`打卡成功：${lm.name} (${count}/${total})`, 2600);
+    }
+    syncUI();
+    return true;
+  }
+
+  function checkPassportProximity(px, pz, now) {
+    if (!walk.active || state.inStory || walk.studySit) return;
+    if (now < state.passportArmedAt || now - state.lastPassportCheck < 350) return;
+    state.lastPassportCheck = now;
+    if (state.passportVisited.size >= LANDMARKS.length) return;
+    for (let i = 0; i < LANDMARKS.length; i++) {
+      const lm = LANDMARKS[i];
+      if (state.passportVisited.has(lm.id)) continue;
+      if (landmarkDistance(lm, px, pz) <= lm.r) {
+        markLandmarkVisited(lm);
+        break;
+      }
+    }
+  }
+
+  function teleportToLandmark(lm) {
+    if (!lm || state.inStory || walk.studySit) return;
+    state.passportOpen = false;
+    state.drawerOpen = false;
+    state.passportResetConfirmUntil = 0;
+    const alreadyVisited = state.passportVisited.has(lm.id);
+    state.lastPassportCheck = 0;
+    state.passportArmedAt = 0;
+    walk.start(lm.spot);
+    syncUI();
+    if (alreadyVisited) {
+      showTip(`已抵达：${lm.name}（已打卡）`, 1800);
+    }
+    invalidate();
+  }
+
+  function copyPassportSummary() {
+    const visited = LANDMARKS.filter(l => state.passportVisited.has(l.id));
+    const count = visited.length;
+    const total = LANDMARKS.length;
+    const names = visited.map(l => l.name).join(" · ");
+    const rank = count >= total ? "🏆 曲园全地标通关！" : count >= 5 ? "✨ 曲园深度漫游者" : "📍 曲园漫步旅人";
+    const shareUrl = `${location.origin}${location.pathname}`;
+    const text =
+      `【曲园打卡护照 · 曲阜师范大学日照校区】\n` +
+      `${rank} 已打卡 ${count}/${total} 处校园地标` +
+      (names ? `\n足迹：${names}` : "\n正准备开启三维曲园漫步！") +
+      `\n一起来逛三维曲园：${shareUrl}`;
+
+    const onSuccess = () => showTip(`已复制打卡成绩 (${count}/${total})，快分享给同学吧！`, 2400);
+    const fallbackCopy = () => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        if (ok) onSuccess();
+        else showTip("复制失败，请手动分享当前页面链接", 2200);
+      } catch {
+        showTip("复制失败，请手动分享当前页面链接", 2200);
+      }
+    };
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(text).then(onSuccess, fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  }
+
+  function resetPassport() {
+    if (state.passportVisited.size === 0) {
+      showTip("还没有打卡记录，快在校园里逛一逛吧！", 1800);
+      return;
+    }
+    const now = performance.now();
+    if (now > state.passportResetConfirmUntil) {
+      state.passportResetConfirmUntil = now + 3500;
+      syncUI();
+      showTip("再点一次「确认重置」即可清空打卡记录", 2200);
+      return;
+    }
+    state.passportResetConfirmUntil = 0;
+    state.passportVisited.clear();
+    savePassport();
+    state.lastPassportCheck = 0;
+    state.passportArmedAt = now + 1800;
+    syncUI();
+    showTip("已重置曲园打卡护照", 2000);
+  }
+
   function playDayunHorn() {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -528,7 +706,7 @@ function initExtras() {
     renderer.shadowMap.needsUpdate = true;
 
     const count = state.demolishedZones.length;
-    showTip(`💥 百吨王拆毁【${entry.name}】！已摧毁 ${count} 栋（按 R 一键复原）`, 3200);
+    showTip(`💥 百吨王拆毁【${entry.name}】！已推 ${count} 栋（点「复原」或按 R 一键复原）`, 3200);
     syncUI();
     invalidate();
   }
@@ -1312,6 +1490,7 @@ function initExtras() {
     state.truckCockpitView = false;
     state.camReady = false;
     state.drawerOpen = false;
+    state.passportOpen = false;
     state.truckRoot.visible = true;
     walk.setPose(state.tx, state.tz, state.ty, state.tHeading, -0.17);
     mountAvatarInCabOrGround();
@@ -1803,14 +1982,22 @@ function initExtras() {
         state.braking = false;
         state.turbo = false;
         state.drawerOpen = false;
+        state.passportOpen = false;
         state.camReady = false;
         state.truckOpToken++;
         mountAvatarInCabOrGround();
+        syncUI();
+      } else if (state.passportOpen || state.drawerOpen) {
+        state.passportOpen = false;
+        state.drawerOpen = false;
         syncUI();
       }
       state.avatarRoot.visible = false;
       return vfxActive;
     }
+
+    // Throttled campus landmark check-in (works on foot & while driving Dayun truck!)
+    checkPassportProximity(state.driving ? state.tx : x, state.driving ? state.tz : z, now);
 
     // 1. Driving Dayun Heavy Truck
     if (state.driving && state.truckLoaded) {
@@ -1981,11 +2168,36 @@ function initExtras() {
     const style = document.createElement("style");
     style.textContent = `
       #walkTools button.ex-active{background:rgba(249,207,133,.94);color:#173136;border-color:#fff2cc}
+      #exPassportBtn{position:relative;overflow:visible}
+      #exPassBadge{position:absolute;top:-5px;right:-5px;padding:1px 5px;border-radius:99px;font:700 10px/1.35 "Segoe UI","PingFang SC",sans-serif;font-style:normal;font-variant-numeric:tabular-nums;background:var(--gold);color:#143035;box-shadow:0 1px 5px rgba(0,0,0,.38);pointer-events:none;letter-spacing:0;border:1px solid #fff3cf}
+      #exPassBadge.ex-done{background:linear-gradient(135deg,#f9cf85,#6ee7d4);color:#0f2a2e;border-color:#e8fffb}
       #exDrawer{position:absolute;right:calc(var(--gap) + 98px);top:calc(var(--safeTop) + 72px);width:264px;padding:14px 15px 15px;border-radius:18px;z-index:8;pointer-events:auto;color:#fff}
-      #exDrawer header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
-      #exDrawer h3{font-size:15px;font-weight:700;letter-spacing:.04em;color:var(--gold)}
-      #exDrawer .ex-close{width:30px;height:30px;border-radius:9px;background:#ffffff14;color:#fff}
-      #exDrawer .ex-close:hover{background:#ffffff2c}
+      #exDrawer header,#exPassportPanel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px}
+      #exDrawer h3,#exPassportPanel h3{font-size:15px;font-weight:700;letter-spacing:.04em;color:var(--gold)}
+      #exDrawer .ex-close,#exPassportPanel .ex-close{width:30px;height:30px;border-radius:9px;background:#ffffff14;color:#fff;flex-shrink:0}
+      #exDrawer .ex-close:hover,#exPassportPanel .ex-close:hover{background:#ffffff2c}
+
+      #exPassportPanel{position:absolute;right:calc(var(--gap) + 98px);top:calc(var(--safeTop) + 72px);width:320px;max-height:calc(100dvh - 118px);display:flex;flex-direction:column;padding:14px 15px 14px;border-radius:18px;z-index:8;pointer-events:auto;color:#fff;-webkit-backdrop-filter:blur(16px) saturate(1.1);backdrop-filter:blur(16px) saturate(1.1)}
+      .ex-pass-head{display:flex;align-items:center;gap:8px;min-width:0}
+      .ex-pass-pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(249,207,133,.18);color:var(--gold);border:1px solid rgba(249,207,133,.42);font-variant-numeric:tabular-nums;white-space:nowrap}
+      .ex-pass-pill.ex-done{background:linear-gradient(135deg,#f9cf85,#6ee7d4);color:#102c30;border-color:#e6fff9}
+      .ex-pass-bar{height:5px;border-radius:99px;background:#ffffff1e;overflow:hidden;margin-bottom:10px;flex-shrink:0}
+      .ex-pass-bar span{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#f9cf85,#5eead4);transition:width .28s ease}
+      .ex-pass-list{display:flex;flex-direction:column;gap:6px;overflow-y:auto;overscroll-behavior:contain;padding-right:2px;margin-bottom:10px;scrollbar-width:thin;flex:1;min-height:0}
+      .ex-pass-item{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:12px;background:#ffffff0f;border:1px solid #ffffff1c;transition:background .15s,border-color .15s}
+      .ex-pass-item.visited{background:rgba(94,234,212,.11);border-color:rgba(126,232,216,.36)}
+      .ex-pass-dot{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;border:1.5px solid #ffffff38;color:#9eb5b0;background:#ffffff0a}
+      .ex-pass-item.visited .ex-pass-dot{background:linear-gradient(135deg,#f9cf85,#6ee7d4);border-color:#e9fffb;color:#112e32}
+      .ex-pass-meta{flex:1;min-width:0}
+      .ex-pass-meta b{display:block;font-size:13px;line-height:1.25;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .ex-pass-meta small{display:block;font-size:11px;line-height:1.25;color:#bdd1cd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .ex-go-btn{height:28px;padding:0 10px;border-radius:9px;background:#ffffff1a;border:1px solid #ffffff2c;color:#fff;font-size:12px;font-weight:600;flex-shrink:0}
+      .ex-go-btn:hover{background:var(--gold);color:#163136;border-color:#fff1ca}
+      .ex-pass-foot{display:flex;gap:7px;flex-shrink:0}
+      .ex-pass-foot .ex-btn{flex:1;height:36px;font-size:12.5px}
+      .ex-pass-foot .ex-reset{flex:0 0 auto;padding:0 12px;color:#d6e4e1}
+      .ex-pass-foot .ex-reset.confirm{background:#b63428;border-color:#f28479;color:#fff}
+
       .ex-skins{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-bottom:11px}
       .ex-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 6px 9px;border-radius:14px;background:#ffffff12;border:1.5px solid #ffffff26;color:#fff;cursor:pointer;transition:transform .14s,border-color .14s,background .14s}
       .ex-card:hover{background:#ffffff22;transform:translateY(-1px)}
@@ -2000,45 +2212,67 @@ function initExtras() {
       .ex-btn.gold:hover{background:#ffe2a6}
       .ex-note{font-size:11px;color:#b8ccc8;margin-top:9px;line-height:1.45}
 
-      #exDriveHUD{position:absolute;left:50%;bottom:calc(var(--safeBottom) + 12px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 12px 8px 16px;border-radius:18px;pointer-events:auto;z-index:7;white-space:nowrap}
+      #exDriveHUD{position:absolute;left:50%;bottom:calc(var(--safeBottom) + 12px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 12px 8px 15px;border-radius:18px;pointer-events:auto;z-index:7;white-space:nowrap}
       body.ex-driving #walkTip{bottom:calc(var(--safeBottom) + 76px);z-index:9}
-      #exDriveHUD .ex-spd{display:flex;align-items:baseline;gap:4px;padding-right:10px;border-right:1px solid #ffffff2b;font-variant-numeric:tabular-nums}
+      #exDriveHUD .ex-spd{display:flex;align-items:baseline;gap:4px;padding-right:9px;border-right:1px solid #ffffff2b;font-variant-numeric:tabular-nums}
       #exDriveHUD .ex-spd strong{font-size:24px;line-height:1;color:var(--gold);min-width:34px;text-align:right}
       #exDriveHUD .ex-spd span{font-size:11px;color:#c7dad6}
-      #exDriveHUD .ex-gear{font-size:12px;font-weight:700;padding:3px 7px;border-radius:7px;background:#ffffff1a;color:#fff}
+      #exDriveHUD .ex-gear{font-size:12px;font-weight:700;padding:3px 7px;border-radius:7px;background:#ffffff1a;color:#fff;font-variant-numeric:tabular-nums}
       #exDriveHUD .ex-gear.turbo{background:#d93829;color:#fff}
-      #exDriveHUD button{height:36px;padding:0 12px;border-radius:11px;background:#ffffff1a;border:1px solid #ffffff28;color:#fff;font-size:13px;font-weight:600}
+      #exDriveHUD .ex-demo-badge{background:rgba(176,58,42,.88);color:#ffebc4;border:1px solid rgba(255,204,148,.42)}
+      #exDriveHUD button{height:36px;padding:0 11px;border-radius:11px;background:#ffffff1a;border:1px solid #ffffff28;color:#fff;font-size:13px;font-weight:600}
       #exDriveHUD button:hover{background:#ffffff30}
       #exDriveHUD button.ex-on{background:var(--gold);color:#173236;border-color:#ffe7a6}
+      #exDriveHUD button.ex-restore-hot{background:linear-gradient(135deg,#f9cf85 0%,#6ee7d4 100%);color:#102c30;border-color:#eafffb;font-weight:700;box-shadow:0 2px 10px rgba(94,234,212,.28)}
+      #exDriveHUD button.ex-restore-hot:hover{filter:brightness(1.06)}
       #exDriveHUD button.ex-exit{background:#b63428;border-color:#e86a5e;color:#fff}
       body.ex-driving .walk-dock{display:none!important}
       body.ex-driving #journey{display:none!important}
-      body.instudy #exDrawer,body.instudy #exDriveHUD,body.instudy #exViewBtn,body.instudy #exSkinBtn,body.instudy #exTruckBtn{display:none!important}
+      body.instudy #exDrawer,body.instudy #exPassportPanel,body.instudy #exDriveHUD,body.instudy #exViewBtn,body.instudy #exSkinBtn,body.instudy #exTruckBtn,body.instudy #exPassportBtn{display:none!important}
       @media(max-height:740px) and (min-width:741px){
-        #walkTools{gap:6px;top:calc(var(--safeTop) + 62px)}
-        #walkTools button.glass{min-height:37px;font-size:13px;padding:0 10px}
+        #walkTools{gap:5px;top:calc(var(--safeTop) + 60px)}
+        #walkTools button.glass{min-height:35px;font-size:13px;padding:0 10px}
+      }
+      @media(max-height:620px) and (min-width:741px){
+        #walkTools{grid-template-columns:repeat(2,84px);max-width:176px;gap:5px}
+        #exDrawer,#exPassportPanel{right:calc(var(--gap) + 184px);top:calc(var(--safeTop) + 58px);max-height:calc(100dvh - 76px)}
       }
 
       @media(max-width:740px),(max-height:570px),(pointer:coarse){
+        #walkTools{gap:5px}
+        #walkTools button.glass{min-height:44px;font-size:11px;gap:3px;padding:4px 0}
+        #exPassBadge{top:-4px;right:-4px;padding:1px 4px;font-size:9px}
         #exDrawer{right:68px;top:calc(var(--safeTop) + 66px);width:min(248px,calc(100vw - 82px));max-height:calc(100dvh - 88px);overflow:auto;padding:11px 12px}
+        #exPassportPanel{left:50%;right:auto;top:50%;transform:translate(-50%,-50%);width:min(352px,calc(100vw - 26px));max-height:min(78dvh,calc(100dvh - 34px));padding:13px 13px 12px;z-index:11}
         .ex-card img{width:64px;height:64px}
-        #exDriveHUD{bottom:calc(var(--safeBottom) + 148px);padding:6px 8px 6px 12px;gap:6px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px)}
+        #exDriveHUD{bottom:calc(var(--safeBottom) + 148px);padding:6px 8px 6px 11px;gap:5px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px)}
         #exDriveHUD .ex-spd strong{font-size:20px}
         #exDriveHUD button{height:34px;padding:0 9px;font-size:12px}
       }
-      @media(max-width:740px) and (max-height:740px){
+      @media(max-width:740px) and (max-height:800px){
+        #walkTools{grid-template-columns:repeat(2,46px);max-width:102px;gap:5px;top:calc(var(--safeTop) + 64px)}
+        #walkTools button.glass{min-width:46px;width:46px;min-height:42px;font-size:11px;gap:2px;padding:4px 0;border-radius:13px}
         #exDrawer{right:116px;width:min(244px,calc(100vw - 128px))}
       }
       @media(max-width:540px) and (min-height:501px){
         #exDriveHUD{bottom:calc(var(--safeBottom) + 196px)}
-        body.ex-driving #walkTip{bottom:calc(var(--safeBottom) + 266px)}
+        body.ex-driving #walkTip{bottom:calc(var(--safeBottom) + 296px)}
       }
       @media(max-height:500px){
         #exDrawer{right:max(106px,calc(env(safe-area-inset-right) + 102px));top:calc(var(--safeTop) + 54px);width:min(248px,calc(100vw - 120px));max-height:calc(100dvh - 66px)}
-        #exDriveHUD{bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100vw - 216px);padding:5px 8px 5px 10px;gap:5px;flex-wrap:nowrap}
-        #exDriveHUD .ex-spd strong{font-size:18px;min-width:28px}
-        #exDriveHUD button{height:32px;padding:0 8px;font-size:12px}
-        body.ex-driving #walkTip{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 52px)}
+        #exPassportPanel{width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 24px);padding:10px 12px}
+        #exPassportPanel header{margin-bottom:7px}
+        .ex-pass-bar{margin-bottom:7px}
+        .ex-pass-item{padding:5px 8px}
+        #exDriveHUD{left:auto;right:max(106px,calc(env(safe-area-inset-right) + 102px));transform:none;bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100vw - 334px);padding:5px 7px 5px 9px;gap:4px;flex-wrap:nowrap}
+        #exDriveHUD .ex-spd{padding-right:6px}
+        #exDriveHUD .ex-spd strong{font-size:17px;min-width:26px}
+        #exDriveHUD .ex-demo-badge{display:none!important}
+        #exDriveHUD button{height:31px;padding:0 7px;font-size:11.5px;border-radius:9px}
+        body.ex-driving #walkTip{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 50px)}
+      }
+      @media(max-height:500px) and (max-width:599px){
+        #exDriveHUD{left:50%;right:auto;transform:translateX(-50%);max-width:calc(100vw - 196px);flex-wrap:wrap}
       }
     `;
     document.head.appendChild(style);
@@ -2074,6 +2308,7 @@ function initExtras() {
     skinBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M8 4 4 7l2 4 2-1v10h8V10l2 1 2-4-4-3a4 4 0 0 1-8 0Z"/></svg><span>皮肤</span>`;
     bindBtn(skinBtn, () => {
       state.drawerOpen = !state.drawerOpen;
+      if (state.drawerOpen) state.passportOpen = false;
       syncUI();
     });
 
@@ -2088,7 +2323,23 @@ function initExtras() {
       else enterTruck();
     });
 
+    // 4. QFNU Rizhao Landmark Passport button (#exPassportBtn)
+    const passportBtn = document.createElement("button");
+    passportBtn.id = "exPassportBtn";
+    passportBtn.className = "glass";
+    passportBtn.title = "曲园打卡护照 · 10 处校园地标";
+    passportBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 1 1 13 0c0 5.4-6.5 11-6.5 11Z"/><path d="m9.2 10.2 1.9 1.9 3.7-3.8"/></svg><span>打卡</span><i id="exPassBadge">0/${LANDMARKS.length}</i>`;
+    bindBtn(passportBtn, () => {
+      state.passportOpen = !state.passportOpen;
+      if (state.passportOpen) {
+        state.drawerOpen = false;
+        state.passportResetConfirmUntil = 0;
+      }
+      syncUI();
+    });
+
     // Prepend cleanly to the top of #walkTools so players see them immediately!
+    tools.prepend(passportBtn);
     tools.prepend(truckBtn);
     tools.prepend(skinBtn);
     tools.prepend(viewBtn);
@@ -2136,6 +2387,55 @@ function initExtras() {
     });
     bindBtn(drawer.querySelector("#exRestoreDrawerBtn"), () => restoreAllBuildings());
 
+    // 4b. QFNU Rizhao Landmark Passport Panel (#exPassportPanel)
+    const passportPanel = document.createElement("section");
+    passportPanel.id = "exPassportPanel";
+    passportPanel.className = "glass";
+    passportPanel.hidden = true;
+    passportPanel.setAttribute("role", "dialog");
+    passportPanel.setAttribute("aria-label", "曲园打卡护照");
+    passportPanel.innerHTML = `
+      <header>
+        <div class="ex-pass-head">
+          <h3>曲园打卡护照</h3>
+          <span class="ex-pass-pill" id="exPassPill">0 / ${LANDMARKS.length}</span>
+        </div>
+        <button type="button" class="ex-close" id="exClosePassport" aria-label="关闭打卡护照">✕</button>
+      </header>
+      <div class="ex-pass-bar"><span id="exPassBarFill"></span></div>
+      <div class="ex-pass-list" id="exPassList"></div>
+      <div class="ex-pass-foot">
+        <button type="button" class="ex-btn gold" id="exCopyPassportBtn">复制打卡成绩</button>
+        <button type="button" class="ex-btn ex-reset" id="exResetPassportBtn">重置</button>
+      </div>
+    `;
+    walkUI.appendChild(passportPanel);
+
+    const passListEl = passportPanel.querySelector("#exPassList");
+    for (const lm of LANDMARKS) {
+      const row = document.createElement("div");
+      row.className = "ex-pass-item";
+      row.dataset.landmark = lm.id;
+      row.innerHTML = `
+        <span class="ex-pass-dot" aria-hidden="true">○</span>
+        <div class="ex-pass-meta">
+          <b>${lm.name}</b>
+          <small data-sub="${lm.id}">${lm.tag}</small>
+        </div>
+        <button type="button" class="ex-go-btn" title="一键前往${lm.name}">前往</button>
+      `;
+      bindBtn(row.querySelector(".ex-go-btn"), () => teleportToLandmark(lm));
+      passListEl.appendChild(row);
+    }
+
+    bindBtn(passportPanel.querySelector("#exClosePassport"), () => {
+      state.passportOpen = false;
+      state.passportResetConfirmUntil = 0;
+      syncUI();
+    });
+    bindBtn(passportPanel.querySelector("#exCopyPassportBtn"), () => copyPassportSummary());
+    bindBtn(passportPanel.querySelector("#exResetPassportBtn"), () => resetPassport());
+
     // 5. Dayun Heavy Truck Driving HUD
     const hud = document.createElement("div");
     hud.id = "exDriveHUD";
@@ -2144,11 +2444,11 @@ function initExtras() {
     hud.innerHTML = `
       <div class="ex-spd"><strong id="exSpdNum">0</strong><span>km/h</span></div>
       <span class="ex-gear" id="exGear">P</span>
-      <span class="ex-gear" id="exDemoBadge" hidden style="background:#8f2e22;color:#ffe7be">已拆 0</span>
+      <span class="ex-gear ex-demo-badge" id="exDemoBadge" hidden>已推 0 栋</span>
       <button type="button" id="exHornBtn" title="大运汽笛 (G)">喇叭</button>
       <button type="button" id="exLightBtn" title="远光大灯 (L)">大灯</button>
       <button type="button" id="exCamBtn" title="切换车内/车外视角 (C)">车外</button>
-      <button type="button" id="exRestoreBtn" hidden title="一键复原被拆建筑 (R)">复原</button>
+      <button type="button" id="exRestoreBtn" hidden title="一键复原被推建筑 (R)">复原</button>
       <button type="button" class="ex-exit" id="exExitBtn" title="下车 (F)">下车</button>
     `;
     walkUI.appendChild(hud);
@@ -2174,13 +2474,21 @@ function initExtras() {
       invalidate();
     }, { passive: false });
 
-    // Close skin drawer when clicking outside
+    // Close skin drawer / passport panel when clicking outside
     document.addEventListener("pointerdown", e => {
-      if (!state.drawerOpen) return;
-      if (!e.target.closest("#exDrawer,#exSkinBtn")) {
+      if (state.drawerOpen && !e.target.closest("#exDrawer,#exSkinBtn")) {
         state.drawerOpen = false;
         syncUI();
       }
+      if (state.passportOpen && !e.target.closest("#exPassportPanel,#exPassportBtn")) {
+        state.passportOpen = false;
+        state.passportResetConfirmUntil = 0;
+        syncUI();
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      if (walk.active && state.driving) syncUI();
     });
   }
 
@@ -2209,6 +2517,9 @@ function initExtras() {
     const viewBtn = document.getElementById("exViewBtn");
     const skinBtn = document.getElementById("exSkinBtn");
     const truckBtn = document.getElementById("exTruckBtn");
+    const passportBtn = document.getElementById("exPassportBtn");
+    const passBadge = document.getElementById("exPassBadge");
+    const passportPanel = document.getElementById("exPassportPanel");
     const drawer = document.getElementById("exDrawer");
     const modeBtn = document.getElementById("exModeBtn");
     const hud = document.getElementById("exDriveHUD");
@@ -2229,6 +2540,52 @@ function initExtras() {
       truckBtn.classList.toggle("ex-active", state.driving);
       truckBtn.querySelector("span").textContent = state.driving ? "下车" : "开大运";
     }
+    const passCount = state.passportVisited.size;
+    const passTotal = LANDMARKS.length;
+    const passDone = passCount >= passTotal;
+    if (passportBtn) {
+      passportBtn.classList.toggle("ex-active", state.passportOpen);
+    }
+    if (passBadge) {
+      passBadge.textContent = `${passCount}/${passTotal}`;
+      passBadge.classList.toggle("ex-done", passDone);
+    }
+    if (passportPanel) {
+      const showPass = state.passportOpen && walk.active;
+      passportPanel.hidden = !showPass;
+      if (showPass) {
+        const pill = document.getElementById("exPassPill");
+        const fill = document.getElementById("exPassBarFill");
+        const resetBtn = document.getElementById("exResetPassportBtn");
+        if (pill) {
+          pill.textContent = passDone ? `🏆 ${passCount}/${passTotal} 全通关` : `已打卡 ${passCount} / ${passTotal}`;
+          pill.classList.toggle("ex-done", passDone);
+        }
+        if (fill) {
+          fill.style.width = `${Math.round((passCount / passTotal) * 100)}%`;
+        }
+        if (resetBtn) {
+          const confirming = performance.now() <= state.passportResetConfirmUntil;
+          resetBtn.textContent = confirming ? "确认重置" : "重置";
+          resetBtn.classList.toggle("confirm", confirming);
+        }
+        const [px, pz] = state.driving ? [state.tx, state.tz] : walk.view;
+        for (const lm of LANDMARKS) {
+          const row = passportPanel.querySelector(`.ex-pass-item[data-landmark="${lm.id}"]`);
+          if (!row) continue;
+          const visited = state.passportVisited.has(lm.id);
+          row.classList.toggle("visited", visited);
+          const dot = row.querySelector(".ex-pass-dot");
+          if (dot) dot.textContent = visited ? "✓" : "○";
+          const sub = row.querySelector(`[data-sub="${lm.id}"]`);
+          if (sub) {
+            const dist = Math.round(landmarkDistance(lm, px, pz));
+            const distLabel = dist <= lm.r ? "就在附近" : `${dist}m`;
+            sub.textContent = `${lm.tag} · ${distLabel}`;
+          }
+        }
+      }
+    }
     if (drawer) {
       drawer.hidden = !state.drawerOpen || !walk.active;
       drawer.querySelectorAll(".ex-card").forEach(btn => {
@@ -2242,18 +2599,27 @@ function initExtras() {
       hud.hidden = !state.driving || !walk.active;
     }
     if (lightBtn) lightBtn.classList.toggle("ex-on", state.lightsOn);
-    if (camBtn) camBtn.textContent = state.truckCockpitView ? "驾驶舱" : "追尾视角";
+    if (camBtn) {
+      const compactHud = window.innerHeight <= 500 || window.innerWidth <= 540;
+      camBtn.textContent = state.truckCockpitView
+        ? (compactHud ? "车内" : "驾驶舱")
+        : (compactHud ? "车外" : "追尾视角");
+    }
     const demoCount = state.demolishedZones.length;
     const demoBadge = document.getElementById("exDemoBadge");
     const restoreBtn = document.getElementById("exRestoreBtn");
     const restoreDrawerBtn = document.getElementById("exRestoreDrawerBtn");
     if (demoBadge) {
       demoBadge.hidden = demoCount === 0;
-      demoBadge.textContent = `已拆 ${demoCount}`;
+      demoBadge.textContent = `已推 ${demoCount} 栋`;
     }
-    if (restoreBtn) restoreBtn.hidden = demoCount === 0;
+    if (restoreBtn) {
+      restoreBtn.hidden = demoCount === 0;
+      restoreBtn.classList.toggle("ex-restore-hot", demoCount > 0);
+      restoreBtn.textContent = demoCount > 0 ? `复原 (${demoCount})` : "复原";
+    }
     if (restoreDrawerBtn) {
-      restoreDrawerBtn.textContent = demoCount > 0 ? `一键复原建筑（已拆 ${demoCount} 栋）` : "复原被撞毁的建筑 (R)";
+      restoreDrawerBtn.textContent = demoCount > 0 ? `一键复原建筑（已推 ${demoCount} 栋）` : "复原被撞毁的建筑 (R)";
     }
   }
 
@@ -2266,6 +2632,8 @@ function initExtras() {
     afterStep,
     onWalkEnter() {
       state.camReady = false;
+      state.lastPassportCheck = 0;
+      state.passportArmedAt = 0;
       // Keep demolished buildings hidden across bird's-eye -> walk transitions
       for (const id of state.demolishedIds) {
         const entry = state.destructiblesById.get(id);
@@ -2311,6 +2679,8 @@ function initExtras() {
       state.truckOpToken++;
       state.inStory = false;
       state.drawerOpen = false;
+      state.passportOpen = false;
+      state.passportResetConfirmUntil = 0;
       state.avatarRoot.visible = false;
       state.truckRoot.visible = false;
       mountAvatarInCabOrGround();
@@ -2331,6 +2701,13 @@ function initExtras() {
     },
     onKeyDown(e, activeKeys) {
       if (e.code === "Escape") {
+        if (state.passportOpen) {
+          e.preventDefault();
+          state.passportOpen = false;
+          state.passportResetConfirmUntil = 0;
+          syncUI();
+          return true;
+        }
         if (state.drawerOpen) {
           e.preventDefault();
           state.drawerOpen = false;
@@ -2388,6 +2765,15 @@ function initExtras() {
     playDayunHorn,
     setTruckLights,
     restoreAllBuildings,
+    teleportToLandmark: id => teleportToLandmark(LANDMARKS.find(l => l.id === id)),
+    copyPassportSummary,
+    resetPassport,
+    getPassport: () => ({
+      visited: [...state.passportVisited],
+      count: state.passportVisited.size,
+      total: LANDMARKS.length,
+      landmarks: LANDMARKS.map(l => ({ id: l.id, name: l.name, spot: l.spot, x: l.x, z: l.z, r: l.r })),
+    }),
     getState: () => ({
       skinId: state.skinId,
       thirdPerson: state.thirdPerson,
@@ -2399,6 +2785,8 @@ function initExtras() {
       demolishedCount: state.demolishedZones.length,
       demolishedIds: [...state.demolishedIds],
       destructibleCount: state.destructibles.length,
+      passportCount: state.passportVisited.size,
+      passportTotal: LANDMARKS.length,
       skins: SKINS.map(s => s.id),
     }),
   };

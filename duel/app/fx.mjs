@@ -154,8 +154,11 @@ function makeShells(T,root,small) {
   const orb=new T.SphereGeometry(1,small?20:36,small?14:22);
   const dome=new T.SphereGeometry(1,small?32:56,small?12:22,0,TAU,0,PI*.5);
   dome.scale(-1,1,1); // inward winding, so the near wall never hides the fight
+  const limit=small?3:6;
   const slots=[];
-  let used=0;
+  const orbs=Array.from({length:limit},()=>({kind:0,x:0,y:0,z:0,r:0,age:0,a:0}));
+  const domes=Array.from({length:limit},()=>({kind:0,x:0,y:0,z:0,r:0,age:0,a:0}));
+  let orbCount=0,domeCount=0;
   function create() {
     const uniforms={fxClock:{value:0},fxFade:{value:0},fxKind:{value:0}};
     const material=new T.MeshBasicMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false});
@@ -175,17 +178,34 @@ function makeShells(T,root,small) {
     root.add(mesh);
     return {mesh,uniforms};
   }
+  function commit(used,req) {
+    const {mesh,uniforms}=slots[used]??(slots[used]=create());
+    mesh.geometry=req.kind>=2?dome:orb;mesh.renderOrder=req.kind>=2?1:3;
+    mesh.visible=true;mesh.position.set(req.x,req.y,req.z);mesh.scale.setScalar(req.r);
+    uniforms.fxClock.value=req.age;uniforms.fxFade.value=req.a;uniforms.fxKind.value=req.kind;
+  }
   return {
-    begin(){used=0;},
+    begin(){orbCount=0;domeCount=0;},
     place(kind,x,y,z,r,age,a){
-      if(a<.005 || r<.008 || used>=(small?3:6))return;
-      const {mesh,uniforms}=slots[used]??(slots[used]=create());
-      used++;
-      mesh.geometry=kind>=2?dome:orb;mesh.renderOrder=kind>=2?1:3;
-      mesh.visible=true;mesh.position.set(x,y,z);mesh.scale.setScalar(r);
-      uniforms.fxClock.value=age;uniforms.fxFade.value=clamp(a);uniforms.fxKind.value=kind;
+      if(a<.005 || r<.008)return;
+      if(kind<2) {
+        if(orbCount>=limit)return;
+        const o=orbs[orbCount++];
+        o.kind=kind;o.x=x;o.y=y;o.z=z;o.r=r;o.age=age;o.a=clamp(a);
+      } else {
+        if(domeCount>=limit)return;
+        const d=domes[domeCount++];
+        d.kind=kind;d.x=x;d.y=y;d.z=z;d.r=r;d.age=age;d.a=clamp(a);
+      }
     },
-    finish(){for(let i=used;i<slots.length;i++)slots[i].mesh.visible=false;},
+    finish(){
+      // Reserve shell slots for active blue/purple core spheres first so domain
+      // and clash domes never evict them under the mobile 3-shell limit.
+      let used=0;
+      for(let i=0;i<orbCount && used<limit;i++)commit(used++,orbs[i]);
+      for(let i=0;i<domeCount && used<limit;i++)commit(used++,domes[i]);
+      for(let i=used;i<slots.length;i++)slots[i].mesh.visible=false;
+    },
     dispose(){for(const s of slots)s.mesh.material.dispose();slots.length=0;orb.dispose();dome.dispose();}
   };
 }
@@ -206,6 +226,7 @@ export function createDuelFX({THREE:T, scene, camera, origin={}, lowPower=false}
   const right=new T.Vector3(1,0,0),up=new T.Vector3(0,1,0),eye=new T.Vector3();
   const forward=new T.Vector3(0,0,-1);
   let dead=false, serial=0;
+  const swing={player:0,bot:0};
   const stepCount=small?32:56;
   const ground=.046;
   function orient(){
@@ -514,10 +535,14 @@ export function createDuelFX({THREE:T, scene, camera, origin={}, lowPower=false}
     }
     for(let i=0;i<(bot?4:2);i++) {
       const h=bot?.28+.6*i:.52+1.9*i;
-      const rr=sqrt(max(0,shell*shell-h*h));
-      ring(x,z,rr,bot?.12:.06,p[1],alpha*.94,i*PI/2+f*(i+1),PI*1.58,h,air);
-      ring(x,z,rr+.024,.038,p[3],alpha*.84,i*PI/2+f*(i+1),PI*1.37,h+.03,air);
-      curl(x,h,z,rr,rr*.96,f*2+i*2,PI*1.61,.58,.44,.092,p[2],alpha*.78,35);
+      const headroom=shell-h;
+      if(headroom<=.28)continue;
+      const rr=sqrt(shell*shell-h*h);
+      const band=alpha*smooth((headroom-.28)/.55);
+      const rise=min(.58,headroom*.48), tilt=min(.44,headroom*.34);
+      ring(x,z,rr,bot?.12:.06,p[1],band*.94,i*PI/2+f*(i+1),PI*1.58,h,air);
+      ring(x,z,rr+.024,.038,p[3],band*.84,i*PI/2+f*(i+1),PI*1.37,h+.03,air);
+      curl(x,h,z,rr,rr*.96,f*2+i*2,PI*1.61,rise,tilt,.092,p[2],band*.78,35);
     }
   }
   function contest(e,t,a) {
@@ -550,7 +575,7 @@ export function createDuelFX({THREE:T, scene, camera, origin={}, lowPower=false}
   }
   function melee(e,q,t,a) {
     const {x,z,dx,dz,strong}=e,p=e.bot?ember:aqua;
-    const yaw=Math.atan2(dx,dz),side=e.seed%2?1:-1;
+    const yaw=Math.atan2(dx,dz),side=e.side;
     const d=strong?1.72:1.34;
     const phase=yaw+side*(-1.89+.55*q+1.76*ease(t*1.58));
     const span=side*(.46+1.84*q);
@@ -656,7 +681,12 @@ export function createDuelFX({THREE:T, scene, camera, origin={}, lowPower=false}
     Object.assign(e,{type,x,z,tx,tz,bot,dist,priority,duration,delay,
       r:clamp(num(raw.radius,radius),.04,32),dx:dist>.0001?(tx-x)/dist:sin(yaw),
       dz:dist>.0001?(tz-z)/dist:cos(yaw),strong:!!raw.strong,
-      age:0,seed:(++serial%65536)*19,cancel:0,pull:false});
+      age:0,seed:(++serial%65536)*19,side:1,cancel:0,pull:false});
+    if(type==='attack') {
+      // Sync left/right swing parity with motion.mjs (first attack per actor is Left -> -1).
+      const hand=raw.hand==='L'||raw.hand==='R'?raw.hand:(++swing[bot?'bot':'player']%2?'L':'R');
+      e.side=hand==='L'?-1:1;
+    }
     if(type==='hit')e.pull=active.some(b=>b.type==='blue' && b.bot===bot &&
       abs(b.x-x)+abs(b.z-z)<.001 && abs(b.age-b.delay)<.10);
     if(type==='clash') {
@@ -736,7 +766,7 @@ export function createDuelFX({THREE:T, scene, camera, origin={}, lowPower=false}
   function reset(){
     if(dead)return;
     while(active.length)free.push(active.pop());
-    serial=0;dirty=false;render(null);
+    serial=0;swing.player=0;swing.bot=0;dirty=false;render(null);
   }
   function dispose(){
     if(dead)return;

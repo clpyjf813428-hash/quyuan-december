@@ -362,7 +362,7 @@ function newBrain(random) {
     lag: 12 + Math.floor(random() * 7), samples: [], seen: null,
     vx: 0, vz: 0, habitX: 0, habitZ: 0, pressure: 0,
     side: random() < .5 ? 1 : -1, turn: 75, next: 62,
-    retreat: 0, noticed: 0, dodge: null, dangerSince: 0
+    retreat: 0, noticed: 0, dodge: null, dangerSince: 0, reflex: null
   }
 }
 
@@ -374,6 +374,13 @@ function observe(brain, tick, player) {
       visible: p?.event, due: p?.due
     })
   }
+  const p = player.pending
+  if (p?.event?.type === 'red' && brain.reflex?.due !== p.due) {
+    // Close-range crimson flash triggers a faster visual reflex (9–12 ticks, 150–200 ms)
+    // than coarse 4-tick position sampling, without ever reading same-tick input.
+    brain.reflex = { event: p.event, due: p.due, ready: tick + 8 + (brain.lag % 4) }
+  }
+  if (brain.reflex && tick >= brain.reflex.due) brain.reflex = null
   if (brain.samples[0]?.tick + brain.lag <= tick) {
     const old = brain.seen
     const now = brain.seen = brain.samples.shift()
@@ -420,8 +427,11 @@ function cpuIntent(brain, tick, bot, player, limit, random) {
   const reserve = bot.hp <= 54 && bot.ready.domain <= tick ? SKILLS.domain.cost : 0
   const usable = key => !busy && bot.ready[key] <= tick &&
     bot.charge >= (SKILLS[key].cost + (key === 'domain' ? 0 : reserve)) * UNITS
-  const threat = seen.visible
-  const counterField = seen.field || (threat?.type === 'domain' && threat)
+  const flash = brain.reflex && tick >= brain.reflex.ready && tick < brain.reflex.due
+    ? brain.reflex : null
+  const threat = flash ? flash.event : seen.visible
+  const threatDue = flash ? flash.due : seen.due
+  const counterField = seen.field || (seen.visible?.type === 'domain' && seen.visible)
   if (critical && usable('domain') &&
       ((counterField && distance(counterField, bot) <= 2 * FIELD_RADIUS) ||
        (bot.hp <= 28 && tick > brain.dangerSince + 84 && d < 6.5))) {
@@ -429,17 +439,17 @@ function cpuIntent(brain, tick, bot, player, limit, random) {
   }
 
   // Decide once per telegraph. An occupied bot can be caught in its own recovery.
-  if (threat && seen.due !== brain.noticed) {
-    brain.noticed = seen.due
+  if (threat && threatDue !== brain.noticed) {
+    brain.noticed = threatDue
     const chance = threat.type === 'purple' ? .57 : threat.type === 'blue' ? .24 :
-      threat.type === 'red' ? .18 : 0
-    const when = seen.due - (threat.type === 'purple' ? 15 : 5)
+      threat.type === 'red' ? .19 : 0
+    const when = threatDue - (threat.type === 'purple' ? 15 : 5)
     const dashAt = max(tick, when)
     const canDash = bot.ready.dash <= dashAt &&
       bot.charge + (dashAt - tick) * REGEN >= (SKILLS.dash.cost + reserve) * UNITS
-    if (seen.due > tick && canDash && covers(threat, bot) && chance && random() < chance) {
+    if (threatDue > tick && canDash && covers(threat, bot) && chance && random() < chance) {
       const sign = bot.x * nz - bot.z * nx > 0 ? -1 : 1
-      brain.dodge = { when, due: seen.due, x: nz * sign, z: -nx * sign }
+      brain.dodge = { when, due: threatDue, x: nz * sign, z: -nx * sign }
     }
   }
   if (brain.dodge && (tick > brain.dodge.due || bot.ready.dash > brain.dodge.due ||
