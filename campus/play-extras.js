@@ -29,6 +29,17 @@ const SKINS = [
 const TRUCK_URL = "./extras/dayun-truck.glb?v=3";
 
 const PASSPORT_KEY = "quyuan_passport_v1";
+const RALLY_BEST_KEY = "quyuan_rally_best_v1";
+const RALLY_START = { x: -615, z: -54.8, y: 0 };
+const RALLY_CHECKPOINTS = [
+  { id: "bridge",     name: "智慧桥",   x: -516,    z: -53.3,  y: 2.09 },
+  { id: "crest",      name: "校徽石",   x: -357.67, z: -31.48, y: 0.14 },
+  { id: "riyue",      name: "日月广场", x: -186,    z: 6,      y: 0.15 },
+  { id: "sun_hall",   name: "阳光会场", x: -176.01, z: -136.9, y: 3.57 },
+  { id: "west_track", name: "西田径场", x: -424,    z: -180,   y: -1.8 },
+  { id: "west_gate",  name: "西门冲线", x: -615,    z: -54.8,  y: 0.0  },
+];
+const RALLY_CP_RADIUS = 16;
 const LANDMARKS = [
   { id: "west_gate",  name: "西门",     tag: "日照校区西大门",   spot: 0,  x: -615,    z: -54.8,   r: 22 },
   { id: "bridge",     name: "智慧桥",   tag: "西门大道跨水主桥", spot: 1,  x: -516,    z: -53.3,   r: 22 },
@@ -67,6 +78,11 @@ function initExtras() {
     if (Array.isArray(raw)) {
       for (const id of raw) if (validLandmarkIds.has(id)) savedPassport.add(id);
     }
+  } catch {}
+  let savedRallyBest = null;
+  try {
+    const rawBest = parseFloat(localStorage.getItem(RALLY_BEST_KEY) || "");
+    if (Number.isFinite(rawBest) && rawBest > 0) savedRallyBest = rawBest;
   } catch {}
 
   const state = {
@@ -162,6 +178,13 @@ function initExtras() {
     demoComboUntil: 0,
     restoreGraceUntil: 0,
     raycaster: new THREE.Raycaster(),
+
+    // Campus Rally Time Trial ("大运百吨王 · 曲园环校计时赛")
+    rallyActive: false,
+    rallyIndex: 0,
+    rallyStartAt: 0,
+    rallyBestMs: savedRallyBest,
+    rallyGate: null, // { group, markerGroup, pillarMat, markerMat, geos, baseMarkerY, phase }
   };
 
   state.avatarRoot.name = "QuyuanPlayerAvatar";
@@ -274,6 +297,332 @@ function initExtras() {
     el.hidden = false;
     clearTimeout(tipTimer);
     tipTimer = setTimeout(() => { el.hidden = true; }, ms);
+  }
+
+  // ---- Campus Rally Time Trial ("大运百吨王 · 曲园环校计时赛") ----
+  function formatRallyTime(ms) {
+    const safe = Math.max(0, ms);
+    const tenths = Math.floor(safe / 100);
+    const mins = Math.floor(tenths / 600);
+    const secs = Math.floor((tenths % 600) / 10);
+    const d = tenths % 10;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${d}`;
+  }
+
+  function saveRallyBest(ms) {
+    try {
+      localStorage.setItem(RALLY_BEST_KEY, String(Math.round(ms)));
+    } catch {}
+  }
+
+  function playRallyChime(stepNum, isFinish = false) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume()?.catch?.(() => {});
+      const now = audioCtx.currentTime;
+      const notes = isFinish
+        ? [
+            [523.25, 0.00, 0.20, "triangle", 0.14],
+            [659.25, 0.08, 0.22, "triangle", 0.14],
+            [783.99, 0.16, 0.24, "triangle", 0.15],
+            [1046.50, 0.25, 0.34, "sine", 0.16],
+            [1318.51, 0.34, 0.56, "sine", 0.15],
+          ]
+        : (() => {
+            const scale = [523.25, 587.33, 659.25, 783.99, 880.0];
+            const base = scale[clamp((stepNum || 1) - 1, 0, scale.length - 1)];
+            return [
+              [base, 0.00, 0.18, "triangle", 0.12],
+              [base * 1.498, 0.09, 0.28, "sine", 0.13],
+            ];
+          })();
+      for (const [freq, offset, dur, type, vol] of notes) {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now + offset);
+        g.gain.setValueAtTime(0.0008, now + offset);
+        g.gain.linearRampToValueAtTime(vol, now + offset + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + offset + dur);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + dur + 0.02);
+      }
+    } catch {}
+  }
+
+  function sampleGateGround(x, z, hintY = 0) {
+    const tries = [hintY, 2, 0.2, 0, -1.8, 3.5];
+    for (let i = 0; i < tries.length; i++) {
+      const refY = tries[i];
+      if (!Number.isFinite(refY)) continue;
+      const fy = walk.floor(x, z, refY);
+      if (Number.isFinite(fy)) return fy;
+    }
+    return 0;
+  }
+
+  function disposeRallyGate() {
+    const gate = state.rallyGate;
+    if (!gate) return;
+    if (gate.group && gate.group.parent) {
+      gate.group.parent.remove(gate.group);
+    }
+    for (let i = 0; i < gate.geos.length; i++) {
+      gate.geos[i]?.dispose?.();
+    }
+    gate.pillarMat?.dispose?.();
+    gate.markerMat?.dispose?.();
+    state.rallyGate = null;
+  }
+
+  function ensureRallyGate() {
+    if (state.rallyGate) return state.rallyGate;
+    const group = new THREE.Group();
+    group.name = "QuyuanRallyCheckpointGate";
+
+    // Pure verified host.THREE primitives (5 meshes total, 2 shared unlit MeshBasicMaterials, castShadow=false)
+    const pillarGeo = new THREE.CylinderGeometry(0.32, 0.44, 10.2, 10, 1, false);
+    const archGeo = new THREE.BoxGeometry(10.4, 0.72, 0.72);
+    const coneGeo = new THREE.ConeGeometry(1.18, 2.0, 4);
+
+    const pillarMat = new THREE.MeshBasicMaterial({
+      color: 0xffcf54,
+      transparent: true,
+      opacity: 0.90,
+      toneMapped: false,
+    });
+    const markerMat = new THREE.MeshBasicMaterial({
+      color: 0x52f2cc,
+      transparent: true,
+      opacity: 0.96,
+      toneMapped: false,
+    });
+
+    const pillarL = new THREE.Mesh(pillarGeo, pillarMat);
+    pillarL.position.set(-4.8, 5.1, 0);
+    pillarL.castShadow = false;
+    pillarL.receiveShadow = false;
+
+    const pillarR = new THREE.Mesh(pillarGeo, pillarMat);
+    pillarR.position.set(4.8, 5.1, 0);
+    pillarR.castShadow = false;
+    pillarR.receiveShadow = false;
+
+    const archBar = new THREE.Mesh(archGeo, pillarMat);
+    archBar.position.set(0, 10.1, 0);
+    archBar.castShadow = false;
+    archBar.receiveShadow = false;
+
+    const markerGroup = new THREE.Group();
+    markerGroup.position.set(0, 13.0, 0);
+
+    const diamondTop = new THREE.Mesh(coneGeo, markerMat);
+    diamondTop.position.set(0, 1.0, 0);
+    diamondTop.castShadow = false;
+    diamondTop.receiveShadow = false;
+
+    const diamondBot = new THREE.Mesh(coneGeo, markerMat);
+    diamondBot.position.set(0, -1.0, 0);
+    diamondBot.rotation.x = Math.PI;
+    diamondBot.castShadow = false;
+    diamondBot.receiveShadow = false;
+
+    markerGroup.add(diamondTop, diamondBot);
+    group.add(pillarL, pillarR, archBar, markerGroup);
+    scene.add(group);
+
+    state.rallyGate = {
+      group,
+      markerGroup,
+      pillarMat,
+      markerMat,
+      geos: [pillarGeo, archGeo, coneGeo],
+      baseMarkerY: 13.0,
+      phase: 0,
+    };
+    return state.rallyGate;
+  }
+
+  function positionRallyGateForIndex(idx) {
+    const cp = RALLY_CHECKPOINTS[idx];
+    if (!cp) return;
+    const gate = ensureRallyGate();
+    const gy = sampleGateGround(cp.x, cp.z, cp.y);
+    const prev = idx === 0 ? RALLY_START : RALLY_CHECKPOINTS[idx - 1];
+    const approachHeading = Math.atan2(cp.x - prev.x, -(cp.z - prev.z));
+
+    gate.group.position.set(cp.x, gy, cp.z);
+    gate.group.rotation.set(0, -approachHeading, 0);
+    gate.group.visible = true;
+
+    const isFinish = idx === RALLY_CHECKPOINTS.length - 1;
+    gate.pillarMat.color.setHex(isFinish ? 0x4ef2c8 : 0xffcf54);
+    gate.markerMat.color.setHex(isFinish ? 0xffe27a : 0x52f2cc);
+  }
+
+  function updateRallyHUD(now) {
+    const hud = document.getElementById("exRallyHUD");
+    if (!hud) return;
+    const show = state.rallyActive && state.driving && walk.active && !state.inStory && !walk.studySit;
+    hud.hidden = !show;
+    if (!show) return;
+
+    const cp = RALLY_CHECKPOINTS[state.rallyIndex];
+    if (!cp) return;
+
+    const dx = cp.x - state.tx;
+    const dz = cp.z - state.tz;
+    const dist = Math.round(Math.hypot(dx, dz));
+    const targetHeading = Math.atan2(dx, -dz);
+    const relDeg = (wrapAngle(targetHeading - state.tHeading) * 180) / Math.PI;
+
+    const stepEl = document.getElementById("exRallyStep");
+    const targetEl = document.getElementById("exRallyTarget");
+    const distEl = document.getElementById("exRallyDist");
+    const arrowEl = document.getElementById("exRallyArrow");
+    const timeEl = document.getElementById("exRallyTime");
+    const bestEl = document.getElementById("exRallyBest");
+
+    const stepTxt = `${state.rallyIndex + 1}/${RALLY_CHECKPOINTS.length}`;
+    if (stepEl && stepEl.textContent !== stepTxt) stepEl.textContent = stepTxt;
+    if (targetEl && targetEl.textContent !== cp.name) targetEl.textContent = cp.name;
+    const distTxt = `${dist}m`;
+    if (distEl && distEl.textContent !== distTxt) distEl.textContent = distTxt;
+    if (arrowEl) arrowEl.style.transform = `rotate(${relDeg.toFixed(1)}deg)`;
+
+    const timeTxt = formatRallyTime(now - state.rallyStartAt);
+    if (timeEl && timeEl.textContent !== timeTxt) timeEl.textContent = timeTxt;
+
+    const bestTxt = state.rallyBestMs !== null ? `最佳 ${formatRallyTime(state.rallyBestMs)}` : "首次挑战";
+    if (bestEl && bestEl.textContent !== bestTxt) bestEl.textContent = bestTxt;
+  }
+
+  function stopRally(silent = false) {
+    const wasActive = state.rallyActive;
+    state.rallyActive = false;
+    state.rallyIndex = 0;
+    state.rallyStartAt = 0;
+    disposeRallyGate();
+    const hud = document.getElementById("exRallyHUD");
+    if (hud) hud.hidden = true;
+    syncUI();
+    if (wasActive) {
+      if (!silent) showTip("已结束曲园环校计时赛", 1800);
+      invalidate();
+    }
+  }
+
+  async function startRally() {
+    if (state.inStory || walk.studySit) return;
+    if (!state.driving) {
+      await enterTruck();
+      if (!state.driving || !walk.active || state.inStory || walk.studySit) return;
+    }
+
+    const firstCp = RALLY_CHECKPOINTS[0];
+    const startHeading = Math.atan2(firstCp.x - RALLY_START.x, -(firstCp.z - RALLY_START.z));
+    const ground = probeTruckGround(RALLY_START.x, RALLY_START.z, startHeading, RALLY_START.y, walk.floor);
+    if (ground) {
+      state.tx = RALLY_START.x;
+      state.tz = RALLY_START.z;
+      state.ty = ground.y;
+      state.tHeading = startHeading;
+      state.tPitch = ground.pitch;
+      state.tRoll = ground.roll;
+    } else {
+      const spot = findNearbyRoadSpot(RALLY_START.x, RALLY_START.z, RALLY_START.y, startHeading, walk.floor);
+      state.tx = spot.x;
+      state.tz = spot.z;
+      state.ty = spot.y;
+      state.tHeading = startHeading;
+      state.tPitch = spot.pitch;
+      state.tRoll = spot.roll;
+    }
+
+    state.tSpeed = 0;
+    state.tSteer = 0;
+    state.braking = false;
+    state.turbo = false;
+    state.camReady = false;
+    state.drawerOpen = false;
+    state.passportOpen = false;
+    syncTruckTransform();
+    walk.setPose(state.tx, state.tz, state.ty, startHeading, -0.17);
+    renderer.shadowMap.needsUpdate = true;
+
+    state.rallyActive = true;
+    state.rallyIndex = 0;
+    state.rallyStartAt = performance.now();
+    positionRallyGateForIndex(0);
+    updateRallyHUD(state.rallyStartAt);
+    playRallyChime(1, false);
+    syncUI();
+    if (canvas && typeof canvas.focus === "function") canvas.focus({ preventScroll: true });
+    showTip("🏁 曲园环校计时赛发车！直行冲向第 1 门：智慧桥！", 3200);
+    invalidate();
+  }
+
+  function toggleRally() {
+    if (state.rallyActive) stopRally(false);
+    else startRally();
+  }
+
+  function updateRally(dt, now) {
+    if (!state.rallyActive || !state.driving || !walk.active || state.inStory || walk.studySit) {
+      return false;
+    }
+    const cp = RALLY_CHECKPOINTS[state.rallyIndex];
+    if (!cp) {
+      stopRally(true);
+      return false;
+    }
+
+    // Gentle bobbing, spinning diamond & subtle beacon pulse on the active checkpoint gate
+    const gate = state.rallyGate;
+    if (gate) {
+      gate.phase += dt;
+      gate.markerGroup.position.y = gate.baseMarkerY + Math.sin(gate.phase * 3.2) * 0.65;
+      gate.markerGroup.rotation.y += dt * 1.9;
+      gate.pillarMat.opacity = 0.84 + Math.sin(gate.phase * 4.2) * 0.11;
+    }
+
+    // Check 16m gate crossing
+    const dist = Math.hypot(state.tx - cp.x, state.tz - cp.z);
+    if (dist <= RALLY_CP_RADIUS) {
+      const passedNum = state.rallyIndex + 1;
+      const total = RALLY_CHECKPOINTS.length;
+      if (passedNum >= total) {
+        const elapsedMs = Math.max(100, now - state.rallyStartAt);
+        const isRecord = state.rallyBestMs === null || elapsedMs < state.rallyBestMs;
+        if (isRecord) {
+          state.rallyBestMs = elapsedMs;
+          saveRallyBest(elapsedMs);
+        }
+        playRallyChime(total, true);
+        stopRally(true);
+        const timeStr = formatRallyTime(elapsedMs);
+        showTip(
+          isRecord
+            ? `🏆 环校完赛！用时 ${timeStr} · 刷新纪录！`
+            : `🏁 环校完赛！用时 ${timeStr} · 最佳 ${formatRallyTime(state.rallyBestMs)}`,
+          4600
+        );
+        return false;
+      }
+
+      state.rallyIndex++;
+      const nextCp = RALLY_CHECKPOINTS[state.rallyIndex];
+      positionRallyGateForIndex(state.rallyIndex);
+      playRallyChime(passedNum, false);
+      showTip(`通过 ${passedNum}/${total} 门：${cp.name}！下一门 → ${nextCp.name}`, 2400);
+    }
+
+    updateRallyHUD(now);
+    return true;
   }
 
   // ---- Web Audio Dayun Heavy Air Horn ("叭——！！") ----
@@ -2049,6 +2398,7 @@ function initExtras() {
 
   function exitTruck() {
     state.truckOpToken++;
+    if (state.rallyActive) stopRally(true);
     if (!state.driving) return;
     state.driving = false;
     state.tSpeed = 0;
@@ -2467,6 +2817,7 @@ function initExtras() {
 
     // Cleanly exit driving mode & hide HUD/avatar whenever story mode ("最后一次下课") or study mode activates
     if (story || sit) {
+      if (state.rallyActive) stopRally(true);
       if (state.driving) {
         state.driving = false;
         state.truckCockpitView = false;
@@ -2500,6 +2851,7 @@ function initExtras() {
     if (state.driving && state.truckLoaded) {
       mountAvatarInCabOrGround();
       animateAvatar(dt, now, Math.abs(state.tSpeed), false, true);
+      const rallyActive = updateRally(dt, now);
 
       let camSettling = false;
       if (state.truckCockpitView) {
@@ -2564,8 +2916,9 @@ function initExtras() {
         cam.lookAt(state.camTarget);
       }
 
-      // Keep rendering smoothly while moving/steering/settling/debris flying/hazards blinking, and sleep when parked idle!
+      // Keep rendering smoothly while moving/steering/settling/debris flying/hazards blinking/rally running, and sleep when parked idle!
       return (
+        rallyActive ||
         hazardsActive ||
         vfxActive ||
         camSettling ||
@@ -2693,8 +3046,10 @@ function initExtras() {
       .ex-go-btn:hover{background:var(--gold);color:#163136;border-color:#fff1ca}
       .ex-pass-foot{display:grid;grid-template-columns:1fr auto;gap:7px;flex-shrink:0}
       .ex-pass-foot .ex-btn{height:36px;font-size:12.5px}
-      .ex-pass-foot .ex-snap-btn{grid-column:1 / -1;background:linear-gradient(135deg,#fff0cc 0%,#f9cf85 100%);color:#143035;border-color:#fff5d8;font-weight:700;box-shadow:0 2px 10px rgba(249,207,133,.24)}
-      .ex-pass-foot .ex-snap-btn:hover{filter:brightness(1.05)}
+      #exSnapCardBtn{grid-column:1 / -1;color:#fff9ed !important;background:linear-gradient(135deg,rgba(185,65,48,.88),rgba(140,44,34,.92));border:1px solid rgba(255,218,145,.55);font-weight:700;box-shadow:0 3px 12px rgba(140,44,34,.36)}
+      #exSnapCardBtn:hover{color:#fff9ed !important;background:linear-gradient(135deg,rgba(208,76,56,.96),rgba(160,52,40,.98));border-color:rgba(255,228,168,.85);box-shadow:0 4px 16px rgba(185,65,48,.48)}
+      #exSnapDrawerBtn{color:#fff9ed !important;background:linear-gradient(135deg,rgba(185,65,48,.88),rgba(140,44,34,.92));border:1px solid rgba(255,218,145,.55);font-weight:700;box-shadow:0 3px 12px rgba(140,44,34,.32)}
+      #exSnapDrawerBtn:hover{color:#fff9ed !important;background:linear-gradient(135deg,rgba(208,76,56,.96),rgba(160,52,40,.98));border-color:rgba(255,228,168,.85)}
       .ex-pass-foot .ex-reset{padding:0 12px;color:#d6e4e1}
       .ex-pass-foot .ex-reset.confirm{background:#b63428;border-color:#f28479;color:#fff}
 
@@ -2722,9 +3077,9 @@ function initExtras() {
       .ex-card small{font-size:11px;color:#c9dbd7;line-height:1.1}
       .ex-row{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px}
       .ex-btn{height:38px;border-radius:11px;background:#ffffff18;border:1px solid #ffffff2a;color:#fff;font-size:13px;font-weight:600;padding:0 10px}
-      .ex-btn:hover{background:#ffffff2e}
+      .ex-btn:hover{background:#ffffff2e;color:#fff}
       .ex-btn.gold{background:var(--gold);color:#173236;border-color:#ffeaad}
-      .ex-btn.gold:hover{background:#ffe2a6}
+      .ex-btn.gold:hover{background:#ffe2a6;color:#173236}
       .ex-note{font-size:11px;color:#b8ccc8;margin-top:9px;line-height:1.45}
 
       #exDriveHUD{position:absolute;left:50%;bottom:calc(var(--safeBottom) + 12px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 12px 8px 15px;border-radius:18px;pointer-events:auto;z-index:7;white-space:nowrap}
@@ -2740,11 +3095,22 @@ function initExtras() {
       #exDriveHUD button.ex-on{background:var(--gold);color:#173236;border-color:#ffe7a6}
       #exDriveHUD button.ex-hazard{background:rgba(255,168,26,.96);color:#1b1202;border-color:#ffe4a0;font-weight:700;animation:exHazardPulse .556s ease-in-out infinite}
       #exDriveHUD button.ex-restore-hot{background:linear-gradient(135deg,#f9cf85 0%,#6ee7d4 100%);color:#102c30;border-color:#eafffb;font-weight:700;box-shadow:0 2px 10px rgba(94,234,212,.28)}
-      #exDriveHUD button.ex-restore-hot:hover{filter:brightness(1.06)}
+      #exDriveHUD button.ex-restore-hot:hover{filter:brightness(1.06);color:#102c30}
+      #exDriveHUD button.ex-rally-on{background:linear-gradient(135deg,rgba(249,207,133,.96),rgba(94,234,212,.94));color:#102b30;border-color:#ebfffb;font-weight:700;box-shadow:0 2px 12px rgba(94,234,212,.34)}
+      #exDriveHUD button.ex-rally-on:hover{filter:brightness(1.06);color:#102b30}
       #exDriveHUD button.ex-exit{background:#b63428;border-color:#e86a5e;color:#fff}
+      #exRallyHUD{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 60px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:7px 14px;border-radius:999px;background:rgba(15,35,42,.86);border:1px solid rgba(249,207,133,.52);box-shadow:0 8px 28px rgba(6,18,24,.42);-webkit-backdrop-filter:blur(16px) saturate(1.1);backdrop-filter:blur(16px) saturate(1.1);color:#fff9ed;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;z-index:8;max-width:calc(100vw - 24px)}
+      .ex-rally-nav{display:inline-flex;align-items:center;gap:5px;min-width:0}
+      .ex-rally-step{color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+      .ex-rally-target{color:#fff;font-weight:700}
+      .ex-rally-dist{color:#86f3e2;font-variant-numeric:tabular-nums;font-weight:700}
+      .ex-rally-arrow{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(249,207,133,.20);border:1px solid rgba(249,207,133,.48);color:#ffe49c;font-size:13px;line-height:1;font-weight:700;flex-shrink:0;will-change:transform}
+      .ex-rally-clock{display:inline-flex;align-items:center;gap:8px;padding-left:10px;border-left:1px solid rgba(255,255,255,.22);font-variant-numeric:tabular-nums}
+      .ex-rally-time{font-size:15px;font-weight:700;color:#ffe08a;letter-spacing:.03em;min-width:60px;text-align:right}
+      .ex-rally-best{font-size:11.5px;color:#b8dad4;font-weight:600}
       body.ex-driving .walk-dock{display:none!important}
       body.ex-driving #journey{display:none!important}
-      body.instudy #exDrawer,body.instudy #exPassportPanel,body.instudy #exDriveHUD,body.instudy #exSnapModal,body.instudy #exViewBtn,body.instudy #exSkinBtn,body.instudy #exTruckBtn,body.instudy #exPassportBtn{display:none!important}
+      body.instudy #exDrawer,body.instudy #exPassportPanel,body.instudy #exDriveHUD,body.instudy #exRallyHUD,body.instudy #exSnapModal,body.instudy #exViewBtn,body.instudy #exSkinBtn,body.instudy #exTruckBtn,body.instudy #exPassportBtn{display:none!important}
       @media(max-height:740px) and (min-width:741px){
         #walkTools{gap:5px;top:calc(var(--safeTop) + 60px)}
         #walkTools button.glass{min-height:35px;font-size:13px;padding:0 10px}
@@ -2761,9 +3127,18 @@ function initExtras() {
         #exDrawer{right:68px;top:calc(var(--safeTop) + 66px);width:min(248px,calc(100vw - 82px));max-height:calc(100dvh - 88px);overflow:auto;padding:11px 12px}
         #exPassportPanel{left:50%;right:auto;top:50%;transform:translate(-50%,-50%);width:min(352px,calc(100vw - 26px));max-height:min(78dvh,calc(100dvh - 34px));padding:13px 13px 12px;z-index:11}
         .ex-card img{width:64px;height:64px}
-        #exDriveHUD{bottom:calc(var(--safeBottom) + 148px);padding:6px 8px 6px 11px;gap:5px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px)}
-        #exDriveHUD .ex-spd strong{font-size:20px}
-        #exDriveHUD button{height:34px;padding:0 9px;font-size:12px}
+        #exDriveHUD{bottom:calc(var(--safeBottom) + 148px);padding:6px 8px 6px 10px;gap:4px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px)}
+        #exDriveHUD .ex-spd{padding-right:6px}
+        #exDriveHUD .ex-spd strong{font-size:18px;min-width:26px}
+        #exDriveHUD button{height:33px;padding:0 7px;font-size:11.5px}
+        #exRallyHUD{padding:6px 11px;gap:6px;font-size:11.5px}
+        .ex-rally-arrow{width:18px;height:18px;font-size:11.5px}
+      }
+      @media(max-width:740px) and (min-height:501px){
+        #exRallyHUD{top:calc(var(--safeTop) + 102px);left:calc(50% + 18px);max-width:calc(100vw - 168px);flex-direction:column;gap:3px;border-radius:16px;padding:6px 9px;font-size:11px}
+        .ex-rally-clock{padding-left:0;border-left:none;border-top:1px solid rgba(255,255,255,.16);padding-top:3px;width:100%;justify-content:center}
+        .ex-rally-time{font-size:13.5px;min-width:auto}
+        .ex-rally-best{font-size:10.5px}
       }
       @media(max-width:740px) and (max-height:800px){
         #walkTools{grid-template-columns:repeat(2,46px);max-width:102px;gap:5px;top:calc(var(--safeTop) + 64px)}
@@ -2794,6 +3169,10 @@ function initExtras() {
         #exDriveHUD .ex-spd strong{font-size:17px;min-width:26px}
         #exDriveHUD .ex-demo-badge{display:none!important}
         #exDriveHUD button{height:31px;padding:0 7px;font-size:11.5px;border-radius:9px}
+        #exRallyHUD{top:calc(var(--safeTop) + 44px);left:50%;max-width:calc(100vw - 220px);flex-direction:row;gap:8px;border-radius:999px;padding:5px 11px;font-size:11.5px}
+        .ex-rally-clock{padding-left:8px;border-left:1px solid rgba(255,255,255,.22);border-top:none;padding-top:0;width:auto}
+        .ex-rally-time{font-size:13px;min-width:50px}
+        .ex-rally-best{font-size:10.5px}
         body.ex-driving #walkTip{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 50px)}
       }
       @media(max-height:500px) and (max-width:599px){
@@ -3013,6 +3392,7 @@ function initExtras() {
       <button type="button" id="exHornBtn" title="大运汽笛 (G)">喇叭</button>
       <button type="button" id="exLightBtn" title="灯光：关 → 大灯 → 双闪 (L)">大灯</button>
       <button type="button" id="exCamBtn" title="切换车内/车外视角 (C)">车外</button>
+      <button type="button" id="exRallyBtn" title="大运百吨王 · 曲园 6 门环校计时赛">计时赛</button>
       <button type="button" id="exRestoreBtn" hidden title="一键复原被推建筑 (R)">复原</button>
       <button type="button" class="ex-exit" id="exExitBtn" title="下车 (F)">下车</button>
     `;
@@ -3021,8 +3401,27 @@ function initExtras() {
     bindBtn(hud.querySelector("#exHornBtn"), () => playDayunHorn());
     bindBtn(hud.querySelector("#exLightBtn"), () => cycleTruckLights());
     bindBtn(hud.querySelector("#exCamBtn"), () => toggleThirdPerson());
+    bindBtn(hud.querySelector("#exRallyBtn"), () => toggleRally());
     bindBtn(hud.querySelector("#exRestoreBtn"), () => restoreAllBuildings());
     bindBtn(hud.querySelector("#exExitBtn"), () => exitTruck());
+
+    // 5b. Floating Top-Center Campus Rally Time Trial HUD Pill (#exRallyHUD)
+    const rallyHud = document.createElement("div");
+    rallyHud.id = "exRallyHUD";
+    rallyHud.hidden = true;
+    rallyHud.setAttribute("role", "status");
+    rallyHud.setAttribute("aria-label", "曲园环校计时赛实时进度");
+    rallyHud.innerHTML = `
+      <span class="ex-rally-nav">
+        <span>第 <b class="ex-rally-step" id="exRallyStep">1/${RALLY_CHECKPOINTS.length}</b> 门 · 目标：<b class="ex-rally-target" id="exRallyTarget">${RALLY_CHECKPOINTS[0].name}</b> · <span class="ex-rally-dist" id="exRallyDist">0m</span></span>
+        <span class="ex-rally-arrow" id="exRallyArrow" aria-hidden="true">↑</span>
+      </span>
+      <span class="ex-rally-clock">
+        <strong class="ex-rally-time" id="exRallyTime">00:00.0</strong>
+        <span class="ex-rally-best" id="exRallyBest">首次挑战</span>
+      </span>
+    `;
+    walkUI.appendChild(rallyHud);
 
     // Mouse wheel zoom in 3P walk / truck mode!
     canvas.addEventListener("wheel", e => {
@@ -3177,6 +3576,18 @@ function initExtras() {
         ? (compactHud ? "车内" : "驾驶舱")
         : (compactHud ? "车外" : "追尾视角");
     }
+    const rallyBtn = document.getElementById("exRallyBtn");
+    if (rallyBtn) {
+      rallyBtn.classList.toggle("ex-rally-on", state.rallyActive);
+      rallyBtn.textContent = state.rallyActive ? "停赛" : "计时赛";
+      rallyBtn.title = state.rallyActive
+        ? "结束当前环校计时赛"
+        : "大运百吨王 · 曲园 6 门环校计时赛";
+    }
+    const rallyHud = document.getElementById("exRallyHUD");
+    if (rallyHud && (!state.rallyActive || !state.driving || !walk.active)) {
+      rallyHud.hidden = true;
+    }
     const demoCount = state.demolishedZones.length;
     const demoBadge = document.getElementById("exDemoBadge");
     const restoreBtn = document.getElementById("exRestoreBtn");
@@ -3231,6 +3642,7 @@ function initExtras() {
       syncUI();
     },
     onWalkExit() {
+      if (state.rallyActive) stopRally(true);
       // Snap any in-progress collapse animation to hidden so nothing stays frozen half-tilted in bird's-eye
       if (state.collapsing.length) {
         for (const c of state.collapsing) {
@@ -3265,6 +3677,7 @@ function initExtras() {
     onSpotJump(pos) {
       // Jumping to a campus landmark exits driving cleanly & re-anchors 3P camera
       state.truckOpToken++;
+      if (state.rallyActive) stopRally(true);
       if (state.driving) {
         state.driving = false;
         state.tSpeed = 0;
@@ -3348,6 +3761,9 @@ function initExtras() {
     playDayunHorn,
     setTruckLights,
     cycleTruckLights,
+    startRally,
+    stopRally,
+    toggleRally,
     capturePolaroidSnapshot,
     closeSnapModal,
     restoreAllBuildings,
@@ -3377,6 +3793,11 @@ function initExtras() {
       destructibleCount: state.destructibles.length,
       passportCount: state.passportVisited.size,
       passportTotal: LANDMARKS.length,
+      rallyActive: state.rallyActive,
+      rallyIndex: state.rallyIndex,
+      rallyTotal: RALLY_CHECKPOINTS.length,
+      rallyBestMs: state.rallyBestMs,
+      rallyElapsedMs: state.rallyActive ? Math.max(0, performance.now() - state.rallyStartAt) : 0,
       skins: SKINS.map(s => s.id),
     }),
   };

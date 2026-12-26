@@ -166,7 +166,7 @@ def apply_bridge_v2(txt: str) -> tuple[str, bool]:
         'CircleGeometry:gh,CylinderGeometry:Ci,ConeGeometry:bh,PlaneGeometry:kt,DoubleSide:Mn,CanvasTexture:ti,'
         'GLTFLoader:kr,gltfLoader:a3}'
         '};'
-        'import("./play-extras.js?v=6").catch(e=>console.warn("quyuan extras:",e));'
+        'import("./play-extras.js?v=7").catch(e=>console.warn("quyuan extras:",e));'
     )
     txt = patch_v0_or_v1(
         txt,
