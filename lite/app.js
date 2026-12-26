@@ -61,12 +61,12 @@ $('#reset').onclick=fit
 function dispose(root){
  if(!root)return
  scene.remove(root)
- const geometries=new Set(),textures=new Set(),materials=new Set(),sources=new Set()
+ const geometries=new Set(),textures=new Set(),materials=new Set()
  root.traverse(o=>{if(!o.isMesh)return;geometries.add(o.geometry)
-  for(const m of [].concat(o.material)){materials.add(m);for(const v of Object.values(m))if(v?.isTexture){textures.add(v);if(v.image)sources.add(v.image)}}
+  for(const m of [].concat(o.material)){materials.add(m);for(const v of Object.values(m))if(v?.isTexture){textures.add(v)}}
  })
  for(const item of [...textures,...materials,...geometries])item.dispose()
- for(const im of sources)im.close?.()
+ // Shared bitmaps managed by GC.
  renderer.renderLists.dispose()
 }
 async function change(next){

@@ -731,7 +731,13 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 </style><script>
 /* Snow uses five matching 385 detail meshes. Keep other campus editions independent. */
 (()=>{
- const paths=new Map(Object.entries({"fine/arcade.bin": "fine/v385/arcade.bin", "fine/central.bin": "snow-data/central-728030ed7e43.bin", "fine/east.bin": "fine/v385/east.bin", "fine/library.bin": "fine/v385/library.bin", "fine/s.bin": "fine/v385/s.bin"}).map(([k,v])=>[new URL(k,location.href).pathname,new URL(v,location.href).href]));
+ window.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&document.pointerLockElement){
+    event.stopImmediatePropagation();
+    document.exitPointerLock();
+  }
+},true);
+const paths=new Map(Object.entries({"fine/arcade.bin": "fine/v385/arcade.bin", "fine/central.bin": "snow-data/central-728030ed7e43.bin", "fine/east.bin": "fine/v385/east.bin", "fine/library.bin": "fine/v385/library.bin", "fine/s.bin": "fine/v385/s.bin"}).map(([k,v])=>[new URL(k,location.href).pathname,new URL(v,location.href).href]));
  const original=window.fetch.bind(window);
  window.fetch=(request,options)=>{
   const u=new URL(request.url||request,location.href);

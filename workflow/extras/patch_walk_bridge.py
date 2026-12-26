@@ -187,6 +187,11 @@ def apply_bridge_v2(txt: str) -> tuple[str, bool]:
     if old_ac in txt:
         txt = patch_once(txt, old_ac, new_ac, "safari_audiocontext")
 
+    old_lod = 'else ee&&!i&&T.shell'
+    new_lod = 'else ee&&!i&&(!It||T===B||P(T)<=55)&&T.shell'
+    if old_lod in txt:
+        txt = patch_once(txt, old_lod, new_lod, "fine_lod_55m_gate")
+
     return txt, True
 
 

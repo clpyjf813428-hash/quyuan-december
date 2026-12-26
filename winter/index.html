@@ -429,6 +429,7 @@ function distanceLists(data,T,decoder){
       select.push([g,full,new T.BufferAttribute(vcount>65534?ix:new Uint16Array(ix),1)])
     }
     root.userData.secondaryLists=select.length
+    root.userData.lodSelect=select
     let simple=false
     return (use)=>{
       if(simple===use)return
@@ -780,6 +781,13 @@ function disposeModel(){
  scene.remove(model)
  const mats=new Set(),maps=new Set(),all=new Set()
  model.traverse(n=>{
+    if(n.userData?.lodSelect){
+      for(const [g,hi,lo] of n.userData.lodSelect){
+        const alt=g.index===hi?lo:hi
+        if(alt&&alt!==g.index)g.attributes._lodAlt=alt
+      }
+      n.userData.lodSelect=null
+    }
     if(!n.isMesh)return
     if(n.isInstancedMesh)n.dispose()
     all.add(n.geometry)
