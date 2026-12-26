@@ -1,0 +1,77 @@
+{
+  "id": "./",
+  "name": "曲园十二月 · 曲阜师范大学日照校区",
+  "short_name": "曲园十二月",
+  "description": "曲阜师范大学日照校区三维校园漫游、雪球派对、冬日明信片与图书馆沉浸自习室。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#11272e",
+  "theme_color": "#11272e",
+  "categories": ["education", "entertainment", "games"],
+  "icons": [
+    {
+      "src": "./mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "三维校园漫游",
+      "short_name": "校园漫游",
+      "description": "进入曲阜师范大学日照校区三维校园漫游",
+      "url": "./campus/",
+      "icons": [
+        {
+          "src": "./mark.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "雪球派对",
+      "short_name": "雪球派对",
+      "description": "冬日曲园自动连发打雪球",
+      "url": "./snow/auto.html",
+      "icons": [
+        {
+          "src": "./mark.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "冬日明信片",
+      "short_name": "明信片",
+      "description": "曲园实景明信片与纪念车票工坊",
+      "url": "./postcard/",
+      "icons": [
+        {
+          "src": "./mark.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "图书馆自习室",
+      "short_name": "自习室",
+      "description": "图书馆窗景白噪音与番茄钟打卡",
+      "url": "./study/",
+      "icons": [
+        {
+          "src": "./mark.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    }
+  ]
+}

@@ -124,3 +124,4 @@ document.addEventListener('keydown',e=>{
 })
 
 syncPanel()
+if('serviceWorker' in navigator && location.protocol==='https:')window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})},{once:true})
