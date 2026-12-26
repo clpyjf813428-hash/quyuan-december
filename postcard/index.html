@@ -159,9 +159,27 @@ dialog#saveSheet::backdrop{background:rgba(4,12,16,.76);-webkit-backdrop-filter:
   const SF = '"Songti SC","STSong","Noto Serif CJK SC","SimSun",Georgia,serif', SS = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif', KF = '"Kaiti SC","STKaiti","KaiTi","Songti SC",serif';
   const $ = id => document.getElementById(id), on = (el, ev, fn) => el.addEventListener(ev, fn), p2 = n => String(n).padStart(2, '0'), nw = new Date();
   const today = `${nw.getFullYear()}.${p2(nw.getMonth()+1)}.${p2(nw.getDate())}`;
-  const st = {tpl:'postcard',idx:0,grade:'winter',title:QUOTES[0][0],quote:QUOTES[0][1],author:'曲阜师大 · 追风少年',date:today,crop:0,customImg:null,customUrl:null,customName:''};
+  const matchScene = raw => {
+    const q = String(raw || '').trim().toLowerCase().replace(/^.*\//, '').replace(/\.[a-z0-9]+$/i, '');
+    if (!q) return -1;
+    const qn = q.replace(/[\s_]+/g, '-');
+    const stems = SCENES.map(([nm, src]) => {
+      const stem = src.replace(/^.*\//, '').replace(/\.webp$/i, '').toLowerCase();
+      return { nm: nm.toLowerCase(), stem, norm: stem.replace(/_/g, '-') };
+    });
+    let idx = stems.findIndex(s => s.stem === q || s.norm === qn);
+    if (idx >= 0) return idx;
+    idx = stems.findIndex(s => s.norm.split('-').includes(qn) || s.nm === q);
+    if (idx >= 0) return idx;
+    return stems.findIndex(s => s.stem.includes(q) || s.norm.includes(qn) || s.nm.includes(q));
+  };
+  const initIdx = (() => {
+    try { const m = matchScene(new URLSearchParams(location.search).get('scene')); return m >= 0 ? m : 0; }
+    catch (_) { return 0; }
+  })();
+  const st = {tpl:'postcard',idx:initIdx,grade:'winter',title:QUOTES[0][0],quote:QUOTES[0][1],author:'曲阜师大 · 追风少年',date:today,crop:0,customImg:null,customUrl:null,customName:''};
   const cache = new Map(), cv = $('previewCanvas'), ctx = cv.getContext('2d'), sheet = $('saveSheet');
-  let queued = false, tid = 0; $('inputDate').value = today;
+  let queued = false, tid = 0; $('inputDate').value = today; $('sceneLabel').textContent = SCENES[st.idx][0];
 
   const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tid); tid = setTimeout(() => t.classList.remove('show'), 2500); };
   const isMob = () => /iP(hone|ad|od)|MicroMessenger|QQ\/|Weibo|Aweme/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -378,7 +396,7 @@ dialog#saveSheet::backdrop{background:rgba(4,12,16,.76);-webkit-backdrop-filter:
 
   const sg = $('sceneGrid'), qc = $('quoteChips');
   SCENES.forEach(([nm, src], i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'scene-btn'; b.title = nm; b.setAttribute('aria-pressed', i ? 'false' : 'true');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'scene-btn'; b.title = nm; b.setAttribute('aria-pressed', i === st.idx ? 'true' : 'false');
     b.innerHTML = `<img src="${src}" alt="${nm}" loading="lazy"><span>${nm}</span>`;
     on(b, 'click', () => { clearCustom(); st.idx = i; $('sceneLabel').textContent = nm; sg.querySelectorAll('.scene-btn').forEach((x, k) => x.setAttribute('aria-pressed', k === i ? 'true' : 'false')); draw(); });
     sg.appendChild(b);

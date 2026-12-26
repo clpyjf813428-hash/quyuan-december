@@ -75,6 +75,10 @@ function initExtras() {
     wantAutoTruck: qs.get("truck") === "1",
     drawerOpen: false,
     passportOpen: false,
+    snapOpen: false,
+    snapDataUrl: "",
+    snapFileName: "",
+    snapCanvas: null,
     passportVisited: savedPassport,
     lastPassportCheck: 0,
     passportArmedAt: 0,
@@ -119,10 +123,13 @@ function initExtras() {
     truckWheels: [],
     truckHeadlights: [],
     truckTaillights: [],
+    truckHazards: [],
+    truckHazardMat: null,
     truckSpotL: null,
     truckSpotR: null,
     truckBeams: [],
     lightsOn: false,
+    lightMode: 0, // 0: off, 1: headlights, 2: headlights + 1.8Hz 4-corner amber hazards
 
     // Truck physics
     tx: -598,
@@ -151,6 +158,8 @@ function initExtras() {
     dustPuffs: [],       // expanding billowing dust clouds
     debrisGroup: new THREE.Group(),
     camShake: 0,
+    demoComboCount: 0,
+    demoComboUntil: 0,
     restoreGraceUntil: 0,
     raycaster: new THREE.Raycaster(),
   };
@@ -528,6 +537,405 @@ function initExtras() {
     } catch {}
   }
 
+  // ---- Subtle Ascending Web Audio Power-Chord Chime for Demolition Combos ----
+  function playDemoComboChime(combo) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume()?.catch?.(() => {});
+      const now = audioCtx.currentTime + 0.11;
+      // Ascending roots: 2-combo D4, 3-combo E4, 4-combo F#4, 5+-combo A4
+      const roots = [293.66, 329.63, 369.99, 440.0];
+      const root = roots[Math.min(Math.max(combo - 2, 0), roots.length - 1)];
+      const freqs = combo >= 5
+        ? [root, root * 1.498, root * 2.0, root * 2.52]
+        : [root, root * 1.498, root * 2.0];
+
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(2200, now);
+      lp.frequency.exponentialRampToValueAtTime(920, now + 0.56);
+
+      const master = audioCtx.createGain();
+      master.gain.setValueAtTime(0.001, now);
+      master.gain.linearRampToValueAtTime(0.11, now + 0.035);
+      master.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+
+      lp.connect(master);
+      master.connect(audioCtx.destination);
+
+      freqs.forEach((freq, idx) => {
+        const t0 = now + idx * 0.055;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = idx === 0 ? "triangle" : "sawtooth";
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.55 : 0.28, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.46);
+        osc.connect(g);
+        g.connect(lp);
+        osc.start(t0);
+        osc.stop(t0 + 0.48);
+      });
+    } catch {}
+  }
+
+  // ---- 3D Live Polaroid Souvenir Compositor (1200x1500 PNG) ----
+  function getCurrentSpotInfo() {
+    const domName = document.getElementById("walkName")?.textContent?.trim() || "";
+    const [px, pz] = state.driving ? [state.tx, state.tz] : walk.view;
+    let nearest = LANDMARKS[0];
+    let bestDist = Infinity;
+    for (let i = 0; i < LANDMARKS.length; i++) {
+      const d = landmarkDistance(LANDMARKS[i], px, pz);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = LANDMARKS[i];
+      }
+    }
+    const spotName = domName || nearest?.name || "曲园 · 日照";
+    const subTag = (nearest && bestDist <= 85) ? nearest.tag : "曲阜师范大学 · 日照校区";
+    return { spotName, subTag, nearestName: nearest?.name || "", bestDist };
+  }
+
+  function formatTodayDate() {
+    const d = new Date();
+    const p2 = n => String(n).padStart(2, "0");
+    return {
+      dotted: `${d.getFullYear()}.${p2(d.getMonth() + 1)}.${p2(d.getDate())}`,
+      compact: `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}`,
+      film: `'${String(d.getFullYear()).slice(-2)} ${p2(d.getMonth() + 1)} ${p2(d.getDate())}`,
+    };
+  }
+
+  function drawPolaroidRoundedRect(c, x, y, w, h, r) {
+    const k = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + k, y);
+    c.arcTo(x + w, y, x + w, y + h, k);
+    c.arcTo(x + w, y + h, x, y + h, k);
+    c.arcTo(x, y + h, x, y, k);
+    c.arcTo(x, y, x + w, y, k);
+    c.closePath();
+  }
+
+  function drawPolaroidStamp(c, cx, cy) {
+    const w = 176, h = 84;
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(-0.055);
+    drawPolaroidRoundedRect(c, -w / 2, -h / 2, w, h, 8);
+    c.fillStyle = "#9c3b2f";
+    c.fill();
+    c.strokeStyle = "rgba(255, 246, 232, 0.78)";
+    c.lineWidth = 2.4;
+    drawPolaroidRoundedRect(c, -w / 2 + 7, -h / 2 + 7, w - 14, h - 14, 4);
+    c.stroke();
+    c.fillStyle = "#fff7ea";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = '700 28px "Songti SC","STSong","Noto Serif CJK SC","SimSun",Georgia,serif';
+    c.fillText("曲园 · 日照", 0, -7);
+    c.fillStyle = "rgba(255, 243, 224, 0.86)";
+    c.font = '600 11px "PingFang SC","Microsoft YaHei",system-ui,sans-serif';
+    c.fillText("QFNU · 3D MEMORY", 0, 21);
+    c.restore();
+  }
+
+  function composePolaroidCanvas() {
+    if (!canvas || !renderer) return null;
+    // Force a fresh synchronous WebGL render right before reading drawing buffer!
+    renderer.render(scene, camera);
+    const cw = canvas.width || 0;
+    const ch = canvas.height || 0;
+    if (cw < 2 || ch < 2) return null;
+
+    const W = 1200, H = 1500;
+    const out = document.createElement("canvas");
+    out.width = W;
+    out.height = H;
+    const c = out.getContext("2d");
+    if (!c) return null;
+
+    const SF = '"Songti SC","STSong","Noto Serif CJK SC","SimSun",Georgia,serif';
+    const SS = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif';
+    const KF = '"Kaiti SC","STKaiti","KaiTi","Songti SC",serif';
+
+    // 1. Warm archival cream frame background + subtle deterministic paper grain
+    const bgGrad = c.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, "#faf4e8");
+    bgGrad.addColorStop(1, "#f2e8d6");
+    c.fillStyle = bgGrad;
+    c.fillRect(0, 0, W, H);
+
+    c.save();
+    c.fillStyle = "rgba(96, 76, 52, 0.042)";
+    let seed = 20261226;
+    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < 520; i++) {
+      const sz = 1 + rand() * 2;
+      c.fillRect(rand() * W, rand() * H, sz, sz);
+    }
+    c.restore();
+
+    // Archival hairline border
+    c.strokeStyle = "rgba(20, 48, 53, 0.14)";
+    c.lineWidth = 2;
+    c.strokeRect(24, 24, W - 48, H - 48);
+
+    // 2. Crisp 4:3 live 3D screenshot window (1056 x 792 exact 4:3)
+    const px = 72, py = 74, pw = 1056, ph = 792;
+    c.save();
+    c.shadowColor = "rgba(16, 36, 42, 0.20)";
+    c.shadowBlur = 24;
+    c.shadowOffsetY = 10;
+    c.fillStyle = "#11272e";
+    c.fillRect(px, py, pw, ph);
+    c.restore();
+
+    const targetRatio = pw / ph; // 4/3
+    const srcRatio = cw / ch;
+    let sx = 0, sy = 0, sw = cw, sh = ch;
+    if (srcRatio > targetRatio) {
+      sw = ch * targetRatio;
+      sx = (cw - sw) * 0.5;
+    } else {
+      sh = cw / targetRatio;
+      sy = (ch - sh) * 0.5;
+    }
+
+    c.save();
+    c.beginPath();
+    c.rect(px, py, pw, ph);
+    c.clip();
+    c.drawImage(canvas, sx, sy, sw, sh, px, py, pw, ph);
+
+    // Gentle warm film edge vignette
+    const vig = c.createRadialGradient(
+      px + pw * 0.5, py + ph * 0.5, ph * 0.36,
+      px + pw * 0.5, py + ph * 0.5, pw * 0.72
+    );
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(9,22,28,0.22)");
+    c.fillStyle = vig;
+    c.fillRect(px, py, pw, ph);
+
+    // Subtle film date stamp in bottom-right corner of the 3D frame
+    const dateInfo = formatTodayDate();
+    c.shadowColor = "rgba(255, 112, 28, 0.55)";
+    c.shadowBlur = 8;
+    c.font = '700 26px monospace';
+    c.fillStyle = "rgba(255, 166, 78, 0.90)";
+    c.textAlign = "right";
+    c.textBaseline = "bottom";
+    c.fillText(dateInfo.film, px + pw - 22, py + ph - 18);
+    c.restore();
+
+    // Inner + outer crisp photo borders
+    c.strokeStyle = "rgba(255, 248, 234, 0.40)";
+    c.lineWidth = 1.5;
+    c.strokeRect(px + 10, py + 10, pw - 20, ph - 20);
+    c.strokeStyle = "rgba(18, 43, 49, 0.24)";
+    c.lineWidth = 2;
+    c.strokeRect(px, py, pw, ph);
+
+    // 3. Polaroid archival chin typography & metadata
+    const spot = getCurrentSpotInfo();
+    const passCount = state.passportVisited.size;
+    const passTotal = LANDMARKS.length;
+    const chinTop = py + ph + 54;
+
+    // Crimson vertical accent + current spot name
+    c.fillStyle = "#9c3b2f";
+    c.fillRect(px, chinTop + 4, 8, 54);
+
+    c.textAlign = "left";
+    c.textBaseline = "top";
+    c.fillStyle = "#122c33";
+    c.font = `700 50px ${SF}`;
+    let spotTitle = spot.spotName;
+    while (spotTitle.length > 2 && c.measureText(spotTitle).width > 760) {
+      spotTitle = spotTitle.slice(0, -1);
+    }
+    c.fillText(spotTitle, px + 26, chinTop);
+
+    c.fillStyle = "#4d676d";
+    c.font = `500 22px ${SS}`;
+    c.fillText(`曲阜师范大学 · 日照校区  |  ${spot.subTag}`, px + 26, chinTop + 68);
+
+    // Crimson "曲园 · 日照" archival stamp on the right
+    drawPolaroidStamp(c, px + pw - 96, chinTop + 46);
+
+    // Passport progress pill + optional Dayun Heavy Truck perspective badge
+    const pillY = chinTop + 134;
+    const passText = passCount >= passTotal
+      ? `已打卡 ${passCount}/${passTotal} · 全地标通关`
+      : `已打卡 ${passCount}/${passTotal}`;
+    c.font = `700 22px ${SS}`;
+    const passW = Math.ceil(c.measureText(passText).width) + 42;
+    drawPolaroidRoundedRect(c, px, pillY, passW, 46, 23);
+    c.fillStyle = "#15343b";
+    c.fill();
+    c.strokeStyle = "rgba(249, 207, 133, 0.55)";
+    c.lineWidth = 1.6;
+    c.stroke();
+    c.fillStyle = "#ffdf99";
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+    c.fillText(passText, px + 21, pillY + 23);
+
+    let nextPillX = px + passW + 14;
+    if (state.driving) {
+      const truckText = "大运重卡视角";
+      const truckW = Math.ceil(c.measureText(truckText).width) + 42;
+      drawPolaroidRoundedRect(c, nextPillX, pillY, truckW, 46, 23);
+      c.fillStyle = "#9c3b2f";
+      c.fill();
+      c.strokeStyle = "rgba(255, 224, 166, 0.60)";
+      c.lineWidth = 1.6;
+      c.stroke();
+      c.fillStyle = "#fff6e5";
+      c.fillText(truckText, nextPillX + 21, pillY + 23);
+      nextPillX += truckW + 14;
+    }
+
+    // Poetic handwritten souvenir caption
+    c.textAlign = "left";
+    c.textBaseline = "top";
+    c.fillStyle = "#2b464d";
+    c.font = `400 28px ${KF}`;
+    const poetic = state.driving
+      ? "开着大运重卡巡游三维校园，吹过曲园十二月的海风。"
+      : "在三维曲园走过红墙与水岸，收藏这一刻的日照海风。";
+    c.fillText(poetic, px, pillY + 76);
+
+    // Bottom hairline rule & official footer
+    const footY = H - 108;
+    c.strokeStyle = "rgba(20, 48, 53, 0.16)";
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(px, footY - 22);
+    c.lineTo(px + pw, footY - 22);
+    c.stroke();
+
+    c.fillStyle = "#5f7477";
+    c.font = `600 21px ${SS}`;
+    c.textAlign = "left";
+    c.textBaseline = "top";
+    c.fillText("曲园十二月 · quyuan-december.pages.dev", px, footY);
+
+    c.fillStyle = "#7c5848";
+    c.font = `600 21px ${SS}`;
+    c.textAlign = "right";
+    c.fillText(`拍摄日期 · ${dateInfo.dotted}`, px + pw, footY);
+
+    return { canvas: out, dateInfo };
+  }
+
+  function closeSnapModal() {
+    state.snapOpen = false;
+    state.snapCanvas = null;
+    state.snapDataUrl = "";
+    const modal = document.getElementById("exSnapModal");
+    if (modal) modal.hidden = true;
+    const img = document.getElementById("exSnapPreview");
+    if (img) img.removeAttribute("src");
+    syncUI();
+    if (canvas && typeof canvas.focus === "function") {
+      canvas.focus({ preventScroll: true });
+    }
+  }
+
+  function flashSnapDownloadBtn(label = "已开始下载 ✓") {
+    const btn = document.getElementById("exSnapDownloadBtn");
+    if (!btn) return;
+    btn.textContent = label;
+    clearTimeout(btn._resetTimer);
+    btn._resetTimer = setTimeout(() => {
+      if (btn) btn.textContent = "保存高清 PNG";
+    }, 1800);
+  }
+
+  function downloadSnapPng() {
+    const fn = state.snapFileName || `quyuan-3d-polaroid-${formatTodayDate().compact}.png`;
+    try {
+      if (state.snapCanvas && typeof state.snapCanvas.toBlob === "function") {
+        state.snapCanvas.toBlob(blob => {
+          if (!blob) {
+            if (state.snapDataUrl) {
+              const a = document.createElement("a");
+              a.href = state.snapDataUrl;
+              a.download = fn;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              flashSnapDownloadBtn();
+            }
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = fn;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          flashSnapDownloadBtn();
+          showTip("高清 3D 拍立得 PNG 已开始下载", 2200);
+        }, "image/png");
+      } else if (state.snapDataUrl) {
+        const a = document.createElement("a");
+        a.href = state.snapDataUrl;
+        a.download = fn;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        flashSnapDownloadBtn();
+        showTip("高清 3D 拍立得 PNG 已开始下载", 2200);
+      }
+    } catch {
+      flashSnapDownloadBtn("请长按上方图片保存");
+      showTip("请长按预览图保存至相册", 2200);
+    }
+  }
+
+  function capturePolaroidSnapshot() {
+    if (!walk.active || state.inStory || walk.studySit) return false;
+    try {
+      if (document.pointerLockElement && document.exitPointerLock) {
+        document.exitPointerLock();
+      }
+      const res = composePolaroidCanvas();
+      if (!res || !res.canvas) {
+        showTip("拍摄失败，请稍后重试", 2000);
+        return false;
+      }
+      const dataUrl = res.canvas.toDataURL("image/png");
+      state.snapCanvas = res.canvas;
+      state.snapDataUrl = dataUrl;
+      state.snapFileName = `quyuan-3d-polaroid-${res.dateInfo.compact}.png`;
+      state.passportOpen = false;
+      state.drawerOpen = false;
+      state.passportResetConfirmUntil = 0;
+      state.snapOpen = true;
+
+      const modal = document.getElementById("exSnapModal");
+      const img = document.getElementById("exSnapPreview");
+      if (img) img.src = dataUrl;
+      if (modal) modal.hidden = false;
+      syncUI();
+      showTip("3D 拍立得纪念照已显影！可保存高清 PNG 或长按存图", 2400);
+      return true;
+    } catch (err) {
+      console.warn("3D snapshot failed:", err);
+      showTip("拍摄失败，请稍后重试", 2000);
+      return false;
+    }
+  }
+
   // ---- Demolish a Campus Building & Spawn 3D Rubble + Billowing Dust ----
   function snapshotNodes(objs) {
     return objs.filter(Boolean).map(o => {
@@ -705,8 +1113,34 @@ function initExtras() {
     state.camShake = Math.min(0.85, state.camShake + 0.62);
     renderer.shadowMap.needsUpdate = true;
 
+    const now = performance.now();
+    if (now <= state.demoComboUntil) {
+      state.demoComboCount += 1;
+    } else {
+      state.demoComboCount = 1;
+    }
+    state.demoComboUntil = now + 12000;
+
     const count = state.demolishedZones.length;
-    showTip(`💥 百吨王拆毁【${entry.name}】！已推 ${count} 栋（点「复原」或按 R 一键复原）`, 3200);
+    const total = state.destructibles.length;
+    const combo = state.demoComboCount;
+    if (combo >= 2) {
+      playDemoComboChime(combo);
+      let banner;
+      if (combo === 2) {
+        banner = `🔥 二连推平！【${entry.name}】应声倒下 · 已推 ${count}/${total} 栋`;
+      } else if (combo === 3) {
+        banner = `⚡ 三连拆！百吨王势不可挡！【${entry.name}】· 已推 ${count}/${total} 栋`;
+      } else if (combo === 4) {
+        banner = `💥 四连拆！横扫曲园无人能挡！【${entry.name}】· 已推 ${count}/${total} 栋`;
+      } else {
+        const cn = combo === 5 ? "五" : String(combo);
+        banner = `👑 ${cn}连拆！曲园拆迁办主任！【${entry.name}】· 已推 ${count}/${total} 栋`;
+      }
+      showTip(banner, combo >= 5 ? 4200 : 3500);
+    } else {
+      showTip(`💥 百吨王拆毁【${entry.name}】！已推 ${count}/${total} 栋（点「复原」或按 R 一键复原）`, 3200);
+    }
     syncUI();
     invalidate();
   }
@@ -781,6 +1215,8 @@ function initExtras() {
     }
     state.dustPuffs.length = 0;
     state.camShake = 0;
+    state.demoComboCount = 0;
+    state.demoComboUntil = 0;
     state.tSpeed = 0;
     state.restoreGraceUntil = performance.now() + 1400;
 
@@ -1247,10 +1683,37 @@ function initExtras() {
           state.truckSpotL = makeBeam(0.96);
           state.truckSpotR = makeBeam(-0.96);
 
+          // 4 corner amber hazard indicator meshes (single shared MeshBasicMaterial, zero extra shadow lights!)
+          const hazardGeo = new THREE.BoxGeometry(1, 1, 1);
+          state.truckHazardMat = new THREE.MeshBasicMaterial({
+            color: 0xffaa14,
+            transparent: true,
+            opacity: 0.96,
+            toneMapped: false,
+          });
+          const hazardSpecs = [
+            // Front-left & front-right (hugging TurnSig_HeadlightL/R)
+            { pos: [1.14, 0.82, 3.815], scale: [0.15, 0.18, 0.06] },
+            { pos: [-1.14, 0.82, 3.815], scale: [0.15, 0.18, 0.06] },
+            // Rear-left & rear-right (outboard of TaillightL/R)
+            { pos: [1.15, 0.88, -3.805], scale: [0.17, 0.16, 0.07] },
+            { pos: [-1.15, 0.88, -3.805], scale: [0.17, 0.16, 0.07] },
+          ];
+          state.truckHazards = hazardSpecs.map(({ pos, scale }) => {
+            const m = new THREE.Mesh(hazardGeo, state.truckHazardMat);
+            m.position.set(pos[0], pos[1], pos[2]);
+            m.scale.set(scale[0], scale[1], scale[2]);
+            m.castShadow = false;
+            m.receiveShadow = false;
+            m.visible = false;
+            state.truckChassis.add(m);
+            return m;
+          });
+
           // Auto-turn on headlights if currently dusk/night!
           const weatherBtn = document.getElementById("walkWeather");
           if (weatherBtn && (weatherBtn.dataset.time === "1" || weatherBtn.dataset.time === "2")) {
-            setTruckLights(true, true);
+            setTruckLights(1, true);
           }
 
           mountAvatarInCabOrGround();
@@ -1270,8 +1733,28 @@ function initExtras() {
     return state.truckLoadPromise;
   }
 
-  function setTruckLights(on, silent = false) {
-    state.lightsOn = !!on;
+  function updateTruckHazards(now) {
+    if (!state.truckLoaded || !state.truckHazards.length) return false;
+    if (state.lightMode !== 2 || !state.truckSpawned || !state.truckRoot.visible) {
+      for (let i = 0; i < state.truckHazards.length; i++) {
+        if (state.truckHazards[i].visible) state.truckHazards[i].visible = false;
+      }
+      return false;
+    }
+    // 1.8 Hz amber hazard flash cycle
+    const on = (((now * 0.001) * 1.8) % 1) < 0.52;
+    for (let i = 0; i < state.truckHazards.length; i++) {
+      state.truckHazards[i].visible = on;
+    }
+    return true;
+  }
+
+  function setTruckLights(modeOrBool, silent = false) {
+    const mode = typeof modeOrBool === "number"
+      ? clamp(Math.round(modeOrBool), 0, 2)
+      : (modeOrBool ? 1 : 0);
+    state.lightMode = mode;
+    state.lightsOn = mode > 0;
     const weatherBtn = document.getElementById("walkWeather");
     const isDark = weatherBtn && (weatherBtn.dataset.time === "1" || weatherBtn.dataset.time === "2");
     const intensity = state.lightsOn ? (isDark ? 72 : 34) : 0;
@@ -1286,9 +1769,19 @@ function initExtras() {
         hl.material.emissiveIntensity = state.lightsOn ? 4.2 : 1.5;
       }
     }
+    updateTruckHazards(performance.now());
     syncUI();
     invalidate();
-    if (!silent) showTip(state.lightsOn ? "大运远光大灯：已开启" : "大运远光大灯：已关闭", 1400);
+    if (!silent) {
+      const msg = mode === 2
+        ? "大运双闪警示灯：已开启（大灯 + 四角琥珀双闪）"
+        : (mode === 1 ? "大运远光大灯：已开启（再按 L 开双闪）" : "大运灯光：已全部关闭");
+      showTip(msg, mode === 2 ? 1800 : 1500);
+    }
+  }
+
+  function cycleTruckLights() {
+    setTruckLights((state.lightMode + 1) % 3, false);
   }
 
   // ---- Safe Road Placement Helper for Dayun Heavy Truck ----
@@ -1992,9 +2485,13 @@ function initExtras() {
         state.drawerOpen = false;
         syncUI();
       }
+      if (state.snapOpen) closeSnapModal();
       state.avatarRoot.visible = false;
       return vfxActive;
     }
+
+    // 4-corner amber hazard blinking (returns true ONLY when hazard mode is active & visible)
+    const hazardsActive = updateTruckHazards(now);
 
     // Throttled campus landmark check-in (works on foot & while driving Dayun truck!)
     checkPassportProximity(state.driving ? state.tx : x, state.driving ? state.tz : z, now);
@@ -2067,8 +2564,9 @@ function initExtras() {
         cam.lookAt(state.camTarget);
       }
 
-      // Keep rendering smoothly while moving/steering/settling/debris flying, and sleep when parked idle!
+      // Keep rendering smoothly while moving/steering/settling/debris flying/hazards blinking, and sleep when parked idle!
       return (
+        hazardsActive ||
         vfxActive ||
         camSettling ||
         Math.abs(state.tSpeed) > 0.03 ||
@@ -2154,13 +2652,13 @@ function initExtras() {
       cam.position.copy(state.camPos);
       cam.lookAt(state.camTarget);
 
-      // Keep smooth animation loop alive while walking, debris tumbling, or camera settling
-      return vfxActive || state.smoothSpeed > 0.04 || state.camPos.distanceToSquared(_camDesired) > 1e-4;
+      // Keep smooth animation loop alive while walking, debris tumbling, hazards blinking, or camera settling
+      return hazardsActive || vfxActive || state.smoothSpeed > 0.04 || state.camPos.distanceToSquared(_camDesired) > 1e-4;
     }
 
     // 3. First-Person Walk (hide avatar; parked Dayun truck & demolition debris remain visible!)
     state.avatarRoot.visible = false;
-    return vfxActive;
+    return hazardsActive || vfxActive;
   }
 
   // ---- Build Native Frosted-Glass UI Inside #walkUI ----
@@ -2193,10 +2691,27 @@ function initExtras() {
       .ex-pass-meta small{display:block;font-size:11px;line-height:1.25;color:#bdd1cd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .ex-go-btn{height:28px;padding:0 10px;border-radius:9px;background:#ffffff1a;border:1px solid #ffffff2c;color:#fff;font-size:12px;font-weight:600;flex-shrink:0}
       .ex-go-btn:hover{background:var(--gold);color:#163136;border-color:#fff1ca}
-      .ex-pass-foot{display:flex;gap:7px;flex-shrink:0}
-      .ex-pass-foot .ex-btn{flex:1;height:36px;font-size:12.5px}
-      .ex-pass-foot .ex-reset{flex:0 0 auto;padding:0 12px;color:#d6e4e1}
+      .ex-pass-foot{display:grid;grid-template-columns:1fr auto;gap:7px;flex-shrink:0}
+      .ex-pass-foot .ex-btn{height:36px;font-size:12.5px}
+      .ex-pass-foot .ex-snap-btn{grid-column:1 / -1;background:linear-gradient(135deg,#fff0cc 0%,#f9cf85 100%);color:#143035;border-color:#fff5d8;font-weight:700;box-shadow:0 2px 10px rgba(249,207,133,.24)}
+      .ex-pass-foot .ex-snap-btn:hover{filter:brightness(1.05)}
+      .ex-pass-foot .ex-reset{padding:0 12px;color:#d6e4e1}
       .ex-pass-foot .ex-reset.confirm{background:#b63428;border-color:#f28479;color:#fff}
+
+      #exSnapModal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));background:rgba(7,19,24,.74);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);pointer-events:auto;color:#fff}
+      .ex-snap-card{width:min(440px,100%);max-height:calc(100dvh - 28px);display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:rgba(16,38,45,.92);-webkit-backdrop-filter:blur(18px) saturate(1.1);backdrop-filter:blur(18px) saturate(1.1);border:1px solid rgba(255,222,158,.32);box-shadow:0 24px 64px rgba(0,0,0,.62)}
+      .ex-snap-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.12);flex-shrink:0}
+      .ex-snap-head h3{margin:0;font-size:15px;font-weight:700;letter-spacing:.04em;color:var(--gold)}
+      .ex-snap-head .ex-close{width:30px;height:30px;border-radius:9px;background:#ffffff14;color:#fff;flex-shrink:0}
+      .ex-snap-head .ex-close:hover{background:#ffffff2c}
+      .ex-snap-body{padding:14px 16px 16px;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:11px;text-align:center}
+      #exSnapPreview{display:block;max-width:100%;max-height:min(58dvh,500px);width:auto;height:auto;border-radius:10px;box-shadow:0 14px 36px rgba(0,0,0,.48);background:#f6efe2;-webkit-touch-callout:default;user-select:auto}
+      .ex-snap-info{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
+      .ex-snap-hint{margin:0;font-size:12px;line-height:1.5;color:#cfe0dd;padding:7px 12px;border-radius:10px;background:rgba(249,207,133,.11);border:1px solid rgba(249,207,133,.24);width:100%}
+      .ex-snap-actions{display:flex;gap:8px;width:100%;justify-content:center}
+      .ex-snap-actions .ex-btn{flex:1;height:40px;font-size:13.5px}
+      @keyframes exHazardPulse{0%,100%{background:rgba(255,168,26,.96);border-color:#ffe4a0;box-shadow:0 0 12px rgba(255,166,20,.58)}50%{background:rgba(184,96,12,.76);border-color:rgba(255,196,102,.52);box-shadow:none}}
+      @media(prefers-reduced-motion:reduce){#exDriveHUD button.ex-hazard{animation:none!important}}
 
       .ex-skins{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-bottom:11px}
       .ex-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 6px 9px;border-radius:14px;background:#ffffff12;border:1.5px solid #ffffff26;color:#fff;cursor:pointer;transition:transform .14s,border-color .14s,background .14s}
@@ -2223,12 +2738,13 @@ function initExtras() {
       #exDriveHUD button{height:36px;padding:0 11px;border-radius:11px;background:#ffffff1a;border:1px solid #ffffff28;color:#fff;font-size:13px;font-weight:600}
       #exDriveHUD button:hover{background:#ffffff30}
       #exDriveHUD button.ex-on{background:var(--gold);color:#173236;border-color:#ffe7a6}
+      #exDriveHUD button.ex-hazard{background:rgba(255,168,26,.96);color:#1b1202;border-color:#ffe4a0;font-weight:700;animation:exHazardPulse .556s ease-in-out infinite}
       #exDriveHUD button.ex-restore-hot{background:linear-gradient(135deg,#f9cf85 0%,#6ee7d4 100%);color:#102c30;border-color:#eafffb;font-weight:700;box-shadow:0 2px 10px rgba(94,234,212,.28)}
       #exDriveHUD button.ex-restore-hot:hover{filter:brightness(1.06)}
       #exDriveHUD button.ex-exit{background:#b63428;border-color:#e86a5e;color:#fff}
       body.ex-driving .walk-dock{display:none!important}
       body.ex-driving #journey{display:none!important}
-      body.instudy #exDrawer,body.instudy #exPassportPanel,body.instudy #exDriveHUD,body.instudy #exViewBtn,body.instudy #exSkinBtn,body.instudy #exTruckBtn,body.instudy #exPassportBtn{display:none!important}
+      body.instudy #exDrawer,body.instudy #exPassportPanel,body.instudy #exDriveHUD,body.instudy #exSnapModal,body.instudy #exViewBtn,body.instudy #exSkinBtn,body.instudy #exTruckBtn,body.instudy #exPassportBtn{display:none!important}
       @media(max-height:740px) and (min-width:741px){
         #walkTools{gap:5px;top:calc(var(--safeTop) + 60px)}
         #walkTools button.glass{min-height:35px;font-size:13px;padding:0 10px}
@@ -2260,10 +2776,19 @@ function initExtras() {
       }
       @media(max-height:500px){
         #exDrawer{right:max(106px,calc(env(safe-area-inset-right) + 102px));top:calc(var(--safeTop) + 54px);width:min(248px,calc(100vw - 120px));max-height:calc(100dvh - 66px)}
-        #exPassportPanel{width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 24px);padding:10px 12px}
+        #exPassportPanel{width:min(430px,calc(100vw - 32px));max-height:calc(100dvh - 24px);padding:10px 12px}
         #exPassportPanel header{margin-bottom:7px}
         .ex-pass-bar{margin-bottom:7px}
         .ex-pass-item{padding:5px 8px}
+        .ex-pass-foot{display:flex;gap:6px}
+        .ex-pass-foot .ex-btn{flex:1;height:33px;font-size:11.5px;padding:0 8px}
+        .ex-pass-foot .ex-reset{flex:0 0 auto;padding:0 10px}
+        .ex-snap-card{width:min(620px,calc(100vw - 28px));max-height:calc(100dvh - 20px)}
+        .ex-snap-head{padding:8px 14px}
+        .ex-snap-body{flex-direction:row;align-items:center;justify-content:center;gap:14px;padding:10px 14px 12px;text-align:left}
+        #exSnapPreview{max-height:calc(100dvh - 88px);max-width:44%}
+        .ex-snap-info{flex:1;align-items:stretch;min-width:0}
+        .ex-snap-actions .ex-btn{height:36px;font-size:12.5px}
         #exDriveHUD{left:auto;right:max(106px,calc(env(safe-area-inset-right) + 102px));transform:none;bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100vw - 334px);padding:5px 7px 5px 9px;gap:4px;flex-wrap:nowrap}
         #exDriveHUD .ex-spd{padding-right:6px}
         #exDriveHUD .ex-spd strong{font-size:17px;min-width:26px}
@@ -2361,9 +2886,12 @@ function initExtras() {
         <button type="button" class="ex-btn gold" id="exSummonBtn">召唤大运</button>
       </div>
       <div class="ex-row" style="grid-template-columns:1fr">
+        <button type="button" class="ex-btn" id="exSnapDrawerBtn">拍 3D 纪念照</button>
+      </div>
+      <div class="ex-row" style="grid-template-columns:1fr">
         <button type="button" class="ex-btn" id="exRestoreDrawerBtn">复原被撞毁的建筑 (R)</button>
       </div>
-      <p class="ex-note">开大运撞击教学楼/宿舍/校门可直接拆毁！按 <kbd>R</kbd> 一键复原 · <kbd>C</kbd> 换视角 · <kbd>F</kbd> 上下车 · <kbd>G</kbd> 汽笛 · <kbd>L</kbd> 大灯</p>
+      <p class="ex-note">开大运撞击教学楼/宿舍/校门可直接拆毁！按 <kbd>R</kbd> 一键复原 · <kbd>C</kbd> 换视角 · <kbd>F</kbd> 上下车 · <kbd>G</kbd> 汽笛 · <kbd>L</kbd> 大灯/双闪</p>
     `;
     walkUI.appendChild(drawer);
 
@@ -2385,6 +2913,7 @@ function initExtras() {
       syncUI();
       summonTruck(false);
     });
+    bindBtn(drawer.querySelector("#exSnapDrawerBtn"), () => capturePolaroidSnapshot());
     bindBtn(drawer.querySelector("#exRestoreDrawerBtn"), () => restoreAllBuildings());
 
     // 4b. QFNU Rizhao Landmark Passport Panel (#exPassportPanel)
@@ -2405,6 +2934,7 @@ function initExtras() {
       <div class="ex-pass-bar"><span id="exPassBarFill"></span></div>
       <div class="ex-pass-list" id="exPassList"></div>
       <div class="ex-pass-foot">
+        <button type="button" class="ex-btn ex-snap-btn" id="exSnapCardBtn">拍 3D 纪念照</button>
         <button type="button" class="ex-btn gold" id="exCopyPassportBtn">复制打卡成绩</button>
         <button type="button" class="ex-btn ex-reset" id="exResetPassportBtn">重置</button>
       </div>
@@ -2433,8 +2963,43 @@ function initExtras() {
       state.passportResetConfirmUntil = 0;
       syncUI();
     });
+    bindBtn(passportPanel.querySelector("#exSnapCardBtn"), () => capturePolaroidSnapshot());
     bindBtn(passportPanel.querySelector("#exCopyPassportBtn"), () => copyPassportSummary());
     bindBtn(passportPanel.querySelector("#exResetPassportBtn"), () => resetPassport());
+
+    // 4c. 3D Live Polaroid Snapshot Preview Modal (#exSnapModal)
+    const snapModal = document.createElement("div");
+    snapModal.id = "exSnapModal";
+    snapModal.hidden = true;
+    snapModal.setAttribute("role", "dialog");
+    snapModal.setAttribute("aria-modal", "true");
+    snapModal.setAttribute("aria-labelledby", "exSnapTitle");
+    snapModal.innerHTML = `
+      <div class="ex-snap-card">
+        <div class="ex-snap-head">
+          <h3 id="exSnapTitle">3D 曲园拍立得纪念照</h3>
+          <button type="button" class="ex-close" id="exSnapCloseX" aria-label="关闭纪念照预览">✕</button>
+        </div>
+        <div class="ex-snap-body">
+          <img id="exSnapPreview" alt="3D 曲园拍立得纪念照预览">
+          <div class="ex-snap-info">
+            <p class="ex-snap-hint">iOS / 微信内可长按上方拍立得直接保存至相册，或点击下方下载 1200×1500 高清 PNG。</p>
+            <div class="ex-snap-actions">
+              <button type="button" class="ex-btn gold" id="exSnapDownloadBtn">保存高清 PNG</button>
+              <button type="button" class="ex-btn" id="exSnapCloseBtn">关闭</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(snapModal);
+
+    snapModal.addEventListener("click", e => {
+      if (e.target === snapModal) closeSnapModal();
+    });
+    bindBtn(snapModal.querySelector("#exSnapCloseX"), () => closeSnapModal());
+    bindBtn(snapModal.querySelector("#exSnapCloseBtn"), () => closeSnapModal());
+    bindBtn(snapModal.querySelector("#exSnapDownloadBtn"), () => downloadSnapPng());
 
     // 5. Dayun Heavy Truck Driving HUD
     const hud = document.createElement("div");
@@ -2446,7 +3011,7 @@ function initExtras() {
       <span class="ex-gear" id="exGear">P</span>
       <span class="ex-gear ex-demo-badge" id="exDemoBadge" hidden>已推 0 栋</span>
       <button type="button" id="exHornBtn" title="大运汽笛 (G)">喇叭</button>
-      <button type="button" id="exLightBtn" title="远光大灯 (L)">大灯</button>
+      <button type="button" id="exLightBtn" title="灯光：关 → 大灯 → 双闪 (L)">大灯</button>
       <button type="button" id="exCamBtn" title="切换车内/车外视角 (C)">车外</button>
       <button type="button" id="exRestoreBtn" hidden title="一键复原被推建筑 (R)">复原</button>
       <button type="button" class="ex-exit" id="exExitBtn" title="下车 (F)">下车</button>
@@ -2454,7 +3019,7 @@ function initExtras() {
     walkUI.appendChild(hud);
 
     bindBtn(hud.querySelector("#exHornBtn"), () => playDayunHorn());
-    bindBtn(hud.querySelector("#exLightBtn"), () => setTruckLights(!state.lightsOn));
+    bindBtn(hud.querySelector("#exLightBtn"), () => cycleTruckLights());
     bindBtn(hud.querySelector("#exCamBtn"), () => toggleThirdPerson());
     bindBtn(hud.querySelector("#exRestoreBtn"), () => restoreAllBuildings());
     bindBtn(hud.querySelector("#exExitBtn"), () => exitTruck());
@@ -2598,7 +3163,14 @@ function initExtras() {
     if (hud) {
       hud.hidden = !state.driving || !walk.active;
     }
-    if (lightBtn) lightBtn.classList.toggle("ex-on", state.lightsOn);
+    if (lightBtn) {
+      lightBtn.classList.toggle("ex-on", state.lightMode === 1);
+      lightBtn.classList.toggle("ex-hazard", state.lightMode === 2);
+      lightBtn.textContent = state.lightMode === 2 ? "双闪" : "大灯";
+      lightBtn.title = state.lightMode === 2
+        ? "关闭灯光 (L)"
+        : (state.lightMode === 1 ? "开启双闪警示灯 (L)" : "开启远光大灯 (L)");
+    }
     if (camBtn) {
       const compactHud = window.innerHeight <= 500 || window.innerWidth <= 540;
       camBtn.textContent = state.truckCockpitView
@@ -2681,8 +3253,12 @@ function initExtras() {
       state.drawerOpen = false;
       state.passportOpen = false;
       state.passportResetConfirmUntil = 0;
+      state.demoComboCount = 0;
+      state.demoComboUntil = 0;
+      if (state.snapOpen) closeSnapModal();
       state.avatarRoot.visible = false;
       state.truckRoot.visible = false;
+      updateTruckHazards(0);
       mountAvatarInCabOrGround();
       syncUI();
     },
@@ -2700,6 +3276,13 @@ function initExtras() {
       syncUI();
     },
     onKeyDown(e, activeKeys) {
+      if (state.snapOpen) {
+        if (e.code === "Escape") {
+          e.preventDefault();
+          closeSnapModal();
+        }
+        return true;
+      }
       if (e.code === "Escape") {
         if (state.passportOpen) {
           e.preventDefault();
@@ -2739,7 +3322,7 @@ function initExtras() {
       }
       if (!e.repeat && e.code === "KeyL" && (state.driving || state.truckSpawned)) {
         e.preventDefault();
-        setTruckLights(!state.lightsOn);
+        cycleTruckLights();
         return true;
       }
       if (!e.repeat && e.code === "KeyR" && (state.demolishedZones.length > 0 || state.driving)) {
@@ -2764,6 +3347,9 @@ function initExtras() {
     exitTruck,
     playDayunHorn,
     setTruckLights,
+    cycleTruckLights,
+    capturePolaroidSnapshot,
+    closeSnapModal,
     restoreAllBuildings,
     teleportToLandmark: id => teleportToLandmark(LANDMARKS.find(l => l.id === id)),
     copyPassportSummary,
@@ -2782,6 +3368,10 @@ function initExtras() {
       truckLoaded: state.truckLoaded,
       speedKmh: Math.round(Math.abs(state.tSpeed) * 3.6),
       lightsOn: state.lightsOn,
+      lightMode: state.lightMode,
+      hazardsOn: state.lightMode === 2,
+      demoComboCount: state.demoComboCount,
+      snapOpen: state.snapOpen,
       demolishedCount: state.demolishedZones.length,
       demolishedIds: [...state.demolishedIds],
       destructibleCount: state.destructibles.length,
