@@ -112,7 +112,9 @@ def organize(scene):
     return groups
 def sun(scene,groups):
     world=bpy.data.worlds.new('日照 · 午后');scene.world=world
-    world.use_nodes=True;nt=world.node_tree;nt.nodes.clear()
+    if (getattr(bpy.app,'version',(0,0,0))<(5,0,0) or world.node_tree is None) and hasattr(world,'use_nodes'):
+        world.use_nodes=True
+    nt=world.node_tree;nt.nodes.clear()
     def node(kind,x,y,label):
         n=nt.nodes.new('ShaderNode'+kind);n.location=x,y;n.label=label;return n
     coord=node('TexCoord',-980,50,'天空');rot=node('Mapping',-770,50,'方位')
@@ -136,12 +138,21 @@ def sun(scene,groups):
     # Keyed lights let each still use the time of day appropriate for its facade.
     lp=node('LightPath',-920,-375,'摄影背景')
     gate=node('Math',-665,-382,'只在总平面和鸟瞰中使用');gate.operation='MULTIPLY'
-    mix=node('MixRGB',-340,-170,'深色画板')
-    mix.inputs[2].default_value=(.044,.055,.066,1)
+    try:
+        mix=node('Mix',-340,-170,'深色画板')
+        mix.data_type='RGBA'
+        mix_fac=mix.inputs[0]
+        rgba_in=[s for s in mix.inputs if s.type=='RGBA']
+        mix_a,mix_b=rgba_in[0],rgba_in[1]
+        mix_out=next(s for s in mix.outputs if s.type=='RGBA')
+    except RuntimeError:
+        mix=node('MixRGB',-340,-170,'深色画板')
+        mix_fac,mix_a,mix_b,mix_out=mix.inputs[0],mix.inputs[1],mix.inputs[2],mix.outputs[0]
+    mix_b.default_value=(.044,.055,.066,1)
     nt.links.new(lp.outputs['Is Camera Ray'],gate.inputs[0])
-    nt.links.new(gate.outputs[0],mix.inputs[0])
-    nt.links.new(tex.outputs['Color'],mix.inputs[1])
-    nt.links.new(mix.outputs[0],bg.inputs['Color'])
+    nt.links.new(gate.outputs[0],mix_fac)
+    nt.links.new(tex.outputs['Color'],mix_a)
+    nt.links.new(mix_out,bg.inputs['Color'])
     for i,(tag,*_)in enumerate(SHOTS,1):
         az,alt,lightpower,intensity={
             'overview':(-63,38,3.34,.69),'plan':(-49,56,3.15,.72),
@@ -158,17 +169,18 @@ def sun(scene,groups):
         light.energy=lightpower;light.keyframe_insert(data_path='energy',frame=i)
         for sock,val in [(rot.inputs['Rotation'],(0,0,math.radians(-34.19-az))),(bg.inputs['Strength'],intensity),(gate.inputs[1],float(tag in ('plan','overview')))]:
             sock.default_value=val;sock.keyframe_insert(data_path='default_value',frame=i)
-    # Indoor light strips on the actual sloping underside of the through passage.
-    for i,(y,z,watts)in enumerate([(1.19,-1.825,48),(4.06,-1.074,157),(6.14,-.069,183),(9.78,1.055,156),(13.58,2.18,139),(17.25,3.34,165)]):
+    # Indoor light strips on the actual underside of the through passage (6th strip centered in bay 6, clear of the y>=17.495 overhang).
+    for i,(y,z,watts)in enumerate([(1.19,-1.825,48),(4.06,-1.074,157),(6.14,-.069,183),(9.78,1.055,156),(13.58,2.18,139),(16.04,3.34,165)]):
         strip=bpy.data.lights.new('D 楼 · 穿堂灯 %02d'%(i+1),'AREA')
         strip.energy=watts;strip.color=(.913,.959,1.)
         strip.shape='RECTANGLE';strip.size=2.54;strip.size_y=.65
         o=bpy.data.objects.new(strip.name,strip);groups['Light'].objects.link(o)
         o.location=enu(D,(10.473,y,3.47));o.rotation_euler.z=math.radians(-6.7)
+    # Keep the tilted fill disc fully beneath the Art Hall portico coffered ceiling beams (z < 6.18 m).
     fill=bpy.data.lights.new('艺术馆 · 廊下反光','AREA')
-    fill.energy=620;fill.shape='DISK';fill.size=6.8;fill.color=(1,.954,.894)
+    fill.energy=620;fill.shape='DISK';fill.size=3.0;fill.color=(1,.954,.894)
     ob=bpy.data.objects.new(fill.name,fill);groups['Light'].objects.link(ob)
-    ob.location=enu(ms,(-3,12.9,5.68))
+    ob.location=enu(ms,(-3,12.9,4.60))
     ob.rotation_euler=(enu(ms,(-3,6,2.75))-ob.location).to_track_quat('-Z','Y').to_euler()
 def cameras(scene,groups):
     records=[]

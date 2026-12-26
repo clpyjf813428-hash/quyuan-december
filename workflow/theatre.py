@@ -7,8 +7,11 @@ def polar(r,theta,z):return (r*cos(theta),r*sin(theta),z)
 def strip(m,r,R,a,b,z,c,k='rose',g=1,level=None,ao=None):
     h=z if level is None else level
     m.face([polar(r,a,z),polar(R,a,h),polar(R,b,h),polar(r,b,z)],c,k,g,ao=ao)
-def riser(m,r,a,b,l,h,col,k='rose',g=1):
-    m.face([polar(r,a,l),polar(r,a,h),polar(r,b,h),polar(r,b,l)],col,k,g,uv=[(r*a/3.1,-l/3.1),(r*a/3.1,-h/3.1),(r*b/3.1,-h/3.1),(r*b/3.1,-l/3.1)],ao=(.68,1,1,.67))
+def riser(m,r,a,b,l,h,col,k='rose',g=1,outward=False):
+    if outward:
+        m.face([polar(r,b,l),polar(r,b,h),polar(r,a,h),polar(r,a,l)],col,k,g,uv=[(r*b/3.1,-l/3.1),(r*b/3.1,-h/3.1),(r*a/3.1,-h/3.1),(r*a/3.1,-l/3.1)],ao=(.67,1,1,.68))
+    else:
+        m.face([polar(r,a,l),polar(r,a,h),polar(r,b,h),polar(r,b,l)],col,k,g,uv=[(r*a/3.1,-l/3.1),(r*a/3.1,-h/3.1),(r*b/3.1,-h/3.1),(r*b/3.1,-l/3.1)],ao=(.68,1,1,.67))
 
 def tiers(m):
     tilecols=['d7b4a0','ddbcab','e0bfac','dbb7a6','ceb1a4','e1c0ac','cfa897']
@@ -20,7 +23,7 @@ def tiers(m):
         m.face([(0,0,FLOOR+.155),polar(7.96,a,FLOOR+.155),polar(7.96,b,FLOOR+.155)],'66717b','darkstage',.92)
         strip(m,7.96,8.035,a,b,FLOOR+.155,'d2baa4','sand')
         strip(m,8.035,8.048,a,b,FLOOR+.155,'c8b6a1','sand',level=FLOOR+.137)
-        riser(m,8.049,a,b,FLOOR,FLOOR+.137,'845e50','sand',.84)
+        riser(m,8.049,a,b,FLOOR,FLOOR+.137,'845e50','sand',.84,outward=True)
         strip(m,8.048,8.13,a,b,FLOOR+.005,'65524a','trim')
         for j in (0,1,2,3,4,5):
             strip(m,8.061,8.12,a+(b-a)*j/6,a+(b-a)*(j+.42)/6,FLOOR+.011,'b1957b','detail')
@@ -237,8 +240,9 @@ def assemble():
     correct(m.save('court-raw',web=False),C/'sun-court.glb')
 def level(m,lo,hi,Z):
     # 03:19-03:31 continuous red floor. Reference heights to the bottom of the seating bowl.
+    # Start flush at y=0 so the corridor slab does not Z-fight with the y<=0 sun-court pavers at z=0.035.
     b=m.box;x=(lo+hi)/2;w=hi-lo
-    b(x,8.66,Z-.136,w+.07,18.508,.15,'aa7262','rose')
+    b(x,8.957,Z-.136,w+.07,17.914,.15,'aa7262','rose')
     for i in range(17):
         b(x,.62+i*1.03,Z+.014,w,.015,.003,'905e51','trim')
     for sign in (-1,1):

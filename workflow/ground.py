@@ -53,6 +53,7 @@ def clipbox(d,key,space,low,high,only=None):
                 if np.issubdtype(vs.dtype,np.integer):extra=np.rint(extra)
                 d.override(attrs[k],np.vstack([vs,extra]))
         indices=np.vstack([ix[~mask],np.asarray(new,dtype=np.int64).reshape(-1,3)])
+        if not indices.size:continue
         check(indices.max()<=np.iinfo(ix.dtype).max,key+' index overflow')
         d.override(p['indices'],indices.ravel());out.append(p)
     d.mesh(root)['primitives']=out
@@ -63,29 +64,37 @@ def cut(d):
     for k in ('plinth','turf','yards'):
         print('level',k,clipbox(d,k,TD,(-9.525,17.914,-3.5),(30.475,44.8,.53)))
 def web(inputs):
-    d=Document(inputs/'campus.glb')
-    old=gzip.decompress((inputs/'grounds-before.bin').read_bytes());n=struct.unpack_from('<I',old)[0]
-    config=json.loads(old[4:4+n]);buf=bytearray(old[4+n:]);keys=('plinth','turf','yards')
-    oldprims={k:copy.deepcopy(d.prims(d.ids[k])) for k in keys}
-    # Load previously deployed attribute edits, including the opening to the south.
-    for k,name,ed in config['changes']:
-        if k not in keys:continue
-        p=next(p for p in oldprims[k] if d.g['materials'][p['material']]['name']==name)
-        assert ed is not None
-        for a,idx in [*p['attributes'].items(),('index',p['indices'])]:
-            if MAP.get(a,a) not in ed:continue
-            offset,count=ed[MAP.get(a,a)];orig=d.arr(idx)
-            d.override(idx,np.frombuffer(bytes(buf),dtype=orig.dtype,count=count,offset=offset).reshape((-1,)+orig.shape[1:]))
-    cut(d)
-    recipe=[v for v in config['changes'] if v[0] not in keys]
-    for k in keys:
-        for p in oldprims[k]:
-            name=d.g['materials'][p['material']]['name'];ed={}
-            for key,ix in [*p['attributes'].items(),('index',p['indices'])]:
-                if ix not in d.patches:continue
-                vals=d.arr(ix);offset=len(buf);buf+=vals.tobytes();buf+=b'\0'*(-len(buf)%4)
-                ed[MAP.get(key,key)]=[offset,vals.size]
-            if ed:recipe.append([k,name,ed])
-    config['changes']=recipe
-    header=json.dumps(config,ensure_ascii=False,separators=(',',':')).encode('utf8');header+=b' '*(-len(header)%4)
-    (HERE/'grounds.bin').write_bytes(gzip.compress(struct.pack('<I',len(header))+header+buf,compresslevel=7,mtime=0))
+    with Document(inputs/'campus.glb') as d:
+        old=gzip.decompress((inputs/'grounds-before.bin').read_bytes());n=struct.unpack_from('<I',old)[0]
+        config=json.loads(old[4:4+n]);buf=bytearray(old[4+n:]);keys=('plinth','turf','yards')
+        oldprims={k:copy.deepcopy(d.prims(d.ids[k])) for k in keys}
+        # Load previously deployed attribute edits, including the opening to the south.
+        for k,name,ed in config['changes']:
+            if k not in keys:continue
+            p=next((p for p in oldprims[k] if d.g['materials'][p['material']]['name']==name),None)
+            if p is None:raise RuntimeError(f'Missing primitive {k}/{name} in campus.glb')
+            if ed is None:
+                d.mesh(d.ids[k])['primitives']=[q for q in d.prims(d.ids[k]) if q['indices']!=p['indices']]
+                continue
+            for a,idx in [*p['attributes'].items(),('index',p['indices'])]:
+                if MAP.get(a,a) not in ed:continue
+                offset,count=ed[MAP.get(a,a)];orig=d.arr(idx)
+                d.override(idx,np.frombuffer(bytes(buf),dtype=orig.dtype,count=count,offset=offset).reshape((-1,)+orig.shape[1:]))
+        cut(d)
+        recipe=[v for v in config['changes'] if v[0] not in keys]
+        for k in keys:
+            surviving={q['indices'] for q in d.prims(d.ids[k])}
+            for p in oldprims[k]:
+                name=d.g['materials'][p['material']]['name']
+                if p['indices'] not in surviving:
+                    recipe.append([k,name,None])
+                    continue
+                ed={}
+                for key,ix in [*p['attributes'].items(),('index',p['indices'])]:
+                    if ix not in d.patches:continue
+                    vals=d.arr(ix);offset=len(buf);buf+=vals.tobytes();buf+=b'\0'*(-len(buf)%4)
+                    ed[MAP.get(key,key)]=[offset,vals.size]
+                if ed:recipe.append([k,name,ed])
+        config['changes']=recipe
+        header=json.dumps(config,ensure_ascii=False,separators=(',',':')).encode('utf8');header+=b' '*(-len(header)%4)
+        (HERE/'grounds.bin').write_bytes(gzip.compress(struct.pack('<I',len(header))+header+buf,compresslevel=7,mtime=0))
