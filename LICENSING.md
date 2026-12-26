@@ -44,7 +44,7 @@
 | 实拍视频、照片和同学投稿 | 原始实拍及投稿不随工程公开。默认仅供建模参考。除非另获授权，不把原片、照片或可识别个人的信息加入公开包。 |
 | 校名题字、校徽、标志、既有建筑与雕塑所涉第三方权利、Astra 导览员形象、头像和其他未列入开放范围的媒体 | 不随代码或造型一并授权。包括贴图和模型中嵌入的相关元素。复用时按实际权利取得许可或替换。项目是个人复原，不能代表学校或暗示校方背书。 |
 | 地图和参考资料 | 地图数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 处理。公开使用请保留可见署名，涉及衍生数据库还应遵守 ODbL 的共享及提供数据等条款。部分轮廓参考 Esri World Imagery、校内路线图及其他影像。项目不授予原始影像、第三方底图或其中受保护数据的权利。 |
-| `duel/` 与 `arcade/` 中的第三方作品角色与未署名音效 | `duel/index.html` 与 `arcade/index.html` 中涉及《咒术回战》（© 芥见下下 / 集英社）的角色名称、外观造型、招式名称及 `arcade/index.html` 内置音效仅作个人非商业同人玩法演示，**明确排除在 MIT 与 CC BY-SA 4.0 开放授权及商业使用范围之外**。二次分发或商用前须自行替换为原创形象、文案与合法授权音效。 |
+| `duel/` 与 `arcade/` 中的第三方作品角色与未署名音效 | `duel/`（含 `duel/index.html`、`duel/app/`、`duel/assets/`）与 `arcade/index.html` 中涉及《咒术回战》（© 芥见下下 / 集英社）的角色名称、外观造型、招式名称及 `arcade/index.html` 内置音效仅作个人非商业同人玩法演示，**明确排除在 MIT 与 CC BY-SA 4.0 开放授权及商业使用范围之外**。二次分发或商用前须自行替换为原创形象、文案与合法授权音效。 |
 | 商业品牌标识（「大运 / DAYUN」等） | `campus/play-extras.js`、`campus/extras/dayun-truck.glb` 与 `workflow/extras/build_dayun_truck.py` 中出现的「大运 / DAYUN」文字及图形仅为校园网络梗与个人模型演示，与品牌方无任何官方合作、背书或授权关系；相关商业商标权利归原权利人所有，不在 MIT / CC BY-SA 4.0 开放授权范围内。 |
 | 外部资源与软件 | [Poly Haven](https://polyhaven.com/license) 的相关天空与扫描素材为 CC0。Three.js 及其加载器和控件、fflate、meshoptimizer（Copyright (c) 2016-2026 Arseny Kapoulkine）按各自 MIT 声明使用，马善政字体按 SIL OFL 1.1 使用。其他依赖、运行环境、游戏程序与游戏资产适用各自条款。 |
 

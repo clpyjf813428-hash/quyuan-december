@@ -1000,7 +1000,7 @@ function walkingTable(data){
   return raw?(raw-16)*.02:null
  }
 }
-// Both viewers use the library's surveyed walk lines from final/library/court.py.
+// Both viewers use the library's surveyed walk lines.
 // Transform the S scene to library coordinates once per contact. Never infer
 // whether we are upstairs from camera height: the eye lags the feet on slopes.
 const libCos=Math.cos(Math.PI/120),libSin=Math.sin(Math.PI/120)
