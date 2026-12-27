@@ -4,13 +4,13 @@
 
 ## 日照校区三维模型 · 12 月 27 日
 
-**[下载 63.1 整校 GLB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-campus-63.1-glb.zip)**　·　[全部模型与校验值](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261227.1)　·　[在浏览器中逛校园](https://clpyjf813428-hash.github.io/quyuan-december/campus/?fine=1)
+**[下载 63.1 整校 GLB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-campus-63.1-glb.zip)**　·　**[下载整校 Blender 编辑版](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-campus-63.1-blender.zip)**　·　[全部模型与校验值](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261227.1)　·　[在浏览器中逛校园](https://clpyjf813428-hash.github.io/quyuan-december/campus/?fine=1)
 
 本次公开了整校校订版和日照馆单体。图书馆补充了大厅、二楼自习区和三楼连廊等细节。全校场景已包含馆内校订。只想改图书馆时，下载日照馆单体即可。
 
 | 用途 | 通用交换格式 | Blender 5.3.1 编辑版 |
 | --- | --- | --- |
-| 整校校订版 · 63.1 | [GLB · 171.1 MiB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-campus-63.1-glb.zip) | [正在上传，先导入 GLB](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261227.1) |
+| 整校校订版 · 63.1 | [GLB · 171.1 MiB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-campus-63.1-glb.zip) | [BLEND · 200.4 MiB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-campus-63.1-blender.zip) |
 | 日照馆单体 · 63.1 | [GLB · 29.2 MiB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-library-63.1-glb.zip) | [BLEND · 43.4 MiB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-library-63.1-blender.zip) |
 | 6.3 系列原全景 · 63 | [GLB · 168.6 MiB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-panorama-63-glb.zip) | 供版本对照 |
 | 6.3 系列修正层 · 63 | [GLB · 73.3 MiB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-corrections-63-glb.zip) | 供与 3.1 母版对照 |
