@@ -345,6 +345,17 @@ button:not(:disabled):hover{filter:brightness(1.21)}
 @media(max-width:540px){#shell[data-layout=wide] .rival strong{display:none}}
 @media(max-width:390px){#shell[data-layout=tall] .brand svg{width:24px}}
 @media(max-width:355px){#shell[data-layout=tall] .brand strong{display:none}}
+#state{font-weight:700;min-height:29px}
+#filmOps #vault{flex:.67;color:#ffda9b}
+#content .winRow{padding:13px 0;border-top:1px solid #30475c;display:grid;gap:6px}
+#content .winRow small{display:block;line-height:1.6;font-size:11px;color:#abc2d7}
+#content .rowOps{display:flex;gap:5px;flex-wrap:wrap}
+#content .rowOps button{flex:1;min-width:51px;padding:9px 6px;font-size:12px;margin:0}
+#content .rowOps button:first-child{color:#7ceafa}
+#content .rowOps button:last-child{color:#ffc1aa;background:#392832}
+#winRows{color:#e4f1fa;font-size:13px;padding-bottom:7px}
+@media(max-width:440px){#panel{padding:20px 14px}}
+@media(max-height:420px){#panel{padding:18px 14px}}
 
 </style>
 </head><body>
@@ -392,7 +403,7 @@ button:not(:disabled):hover{filter:brightness(1.21)}
     <svg class="charm"><use href="#wing"/></svg><div class="hp"><div class="life"><b>不死图腾</b><strong id="rem">20</strong><small id="max">/20</small></div><div id="pips"></div></div>
    </div>
    <div class="score"><b id="mine">0</b><span id="timer">00:00</span><b id="theirs">0</b></div>
-   <div class="rival"><div><strong id="name">唐吉诃德</strong><small id="danger">极限 BOSS</small></div><span id="mult">机动 ×3.25</span><svg class="bolt"><use href="#icoBolt"/></svg></div>
+   <div class="rival"><div><strong id="name">唐吉诃德</strong><small id="danger">同速挑战</small></div><span id="mult">机动 ×1</span><svg class="bolt"><use href="#icoBolt"/></svg></div>
   </section>
   <section id="field" aria-label="坦克对练场">
    <canvas id="world" aria-hidden="true"></canvas>
@@ -401,12 +412,12 @@ button:not(:disabled):hover{filter:brightness(1.21)}
   <aside id="rail">
    <div class="sectionTitle"><span>对战模式</span><small>01</small></div>
    <div class="switcher modes">
-    <button id="boss" aria-pressed="true"><i data-icon="Bolt"></i>极限 Boss</button>
-    <button id="fair" aria-pressed="false">同速挑战</button>
+    <button id="fair" aria-pressed="true">同速挑战</button>
+    <button id="boss" aria-pressed="false"><i data-icon="Bolt"></i>极限 Boss</button>
    </div>
    <div id="profile">
     <div class="profileHead"><div><em id="enemyRank">BOSS</em><h2>唐吉诃德</h2></div><canvas width="248" height="170" id="rivalTank" aria-hidden="true"></canvas></div>
-    <div class="ability"><span id="bossText">机动 ×3.25</span><span>一炮击毁</span></div>
+    <div class="ability"><span id="bossText">机动 ×1</span><span>一炮击毁</span></div>
    </div>
    <div class="sectionTitle"><span>我的装备</span><small>02</small></div>
    <div class="gear">
@@ -418,10 +429,10 @@ button:not(:disabled):hover{filter:brightness(1.21)}
     <div class="figures"><div><b id="burn">0</b><em>对方命中</em></div><div><b id="own">0</b><em>自己反弹</em></div><div><b id="save">0</b><em>保护挡弹</em></div></div>
    </section>
    <div class="tip"><div class="ammoStrip" id="ammoStrip"></div><span id="ammoText">机枪就绪</span></div>
-   <div id="filmOps"><button id="movie" disabled><i data-icon="Replay"></i>整局回放</button><button id="archive" disabled>保存回放</button></div>
+   <div id="filmOps"><button id="movie" disabled>整局回放</button><button id="archive" disabled>保存回放</button><button id="vault">胜局</button></div>
    <div class="maker"><span>芝麻冰</span><small>曲园　/　唐吉诃德</small></div>
   </aside>
-  <div id="info"><b id="state">就绪</b><span id="note" role="status">移动鼠标开战 · 左键开炮 · 按住右键刹车</span></div>
+  <div id="info"><button id="state" type="button" title="查看本机胜局记录">就绪</button><span id="note" role="status">移动鼠标开战 · 左键开炮 · 按住右键刹车</span></div>
   <nav id="actions" aria-label="对局">
     <button id="pause" aria-label="暂停"><i data-icon="Pause"></i><span>暂停</span></button>
     <button id="replay" aria-label="回放" disabled><i data-icon="Replay"></i><span>回放</span></button>
@@ -549,7 +560,7 @@ function create(seed,kind,gear={}){
  const board=typeof seed==='object'?seed:map(seed,kind);
  const total=gear.totem===false?0:Number.isInteger(gear.count)?clamp(gear.count,0,20):20;
  const ward={total,left:total,until:0,at:-100,byEnemy:0,bySelf:0,blocked:0};
- return {board,ward,boost:gear.boss===false?1:BOOST,mg:gear.mg!==false,units:board.spawn.map(tank),tick:0,winner:-1,ended:false,bullets:[],events:[],kills:[],serial:0}
+ return {board,ward,clashes:0,boost:gear.boss===true?BOOST:1,mg:gear.mg!==false,units:board.spawn.map(tank),tick:0,winner:-1,ended:false,bullets:[],events:[],kills:[],serial:0}
 }
 function move(board,o,vx,vy,dt){
  // Clamp each axis to the leading face so tanks slide along a wall.
@@ -575,8 +586,8 @@ function fire(g,p){
  g.events.push({type:'shot',side:p.side,x:p.x,y:p.y,angle:p.angle,id:b.id});return b;
 }
 // First entry time into the hit circle in relative coordinates, including grazing contacts.
-function impact(x,y,vx,vy,span){
- const c=x*x+y*y-HIT*HIT;
+function impact(x,y,vx,vy,span,radius=HIT){
+ const c=x*x+y*y-radius*radius;
  if(c<=0)return 0;
  const a=vx*vx+vy*vy,b=x*vx+y*vy;
  if(b>=0||a<1e-9)return Infinity;
@@ -585,6 +596,41 @@ function impact(x,y,vx,vy,span){
  return t<=span+EPS?t:Infinity
 }
 const idle=Object.freeze({dx:0,dy:0,aim:null,fire:false});
+// Return the first contact between two moving shell discs. Clipped line segments
+// preserve both paths on a tick containing a reflection or projectile expiry.
+function intercept(a,b,limit=DT){
+  const r=S*2,reach=r+2*SPEED*limit;
+  if(a.owner===b.owner||Math.abs(a.x-b.x)>reach||Math.abs(a.y-b.y)>reach)return null;
+  let x=a.i,y=b.i;
+  while(x<a.path.length&&y<b.path.length){
+    const p=a.path[x],q=b.path[y];
+    const start=Math.max(0,p.start-a.a,q.start-b.a),ep=p.end-a.a,eq=q.end-b.a,end=Math.min(limit,ep,eq);
+    if(start>limit+EPS)break;
+    if(end+EPS>=start){
+      const ax=p.x+(start+a.a-p.start)*p.vx,ay=p.y+(start+a.a-p.start)*p.vy;
+      const bx=q.x+(start+b.a-q.start)*q.vx,by=q.y+(start+b.a-q.start)*q.vy;
+      const dt=impact(ax-bx,ay-by,p.vx-q.vx,p.vy-q.vy,Math.max(0,end-start),r);
+      if(Number.isFinite(dt))return {at:start+dt,clash:true,id:Math.min(a.id,b.id),other:Math.max(a.id,b.id),
+        x:(ax+bx+(p.vx+q.vx)*dt)*.5,y:(ay+by+(p.vy+q.vy)*dt)*.5};
+    }
+    if(end>=limit-EPS)break;
+    if(ep<=eq+EPS)x++;
+    if(eq<=ep+EPS)y++;
+  }
+  return null;
+}
+function collisions(bullets,contacts){
+ for(let j=1;j<bullets.length;j++){
+   const second=bullets[j];
+   for(let i=0;i<j;i++){
+     const first=bullets[i];
+     if(first.owner===second.owner)continue;
+     const q=intercept(first,second);
+     if(q)contacts.push(q);
+   }
+ }
+}
+
 function step(g,left=idle,right=idle){
  if(g.ended)return g;
  const units=g.units;
@@ -616,7 +662,7 @@ function step(g,left=idle,right=idle){
   p.distance+=Math.sqrt(p.vx*p.vx+p.vy*p.vy)*DT;
   if(p.vx*p.vx+p.vy*p.vy>1)p.body=wrap(p.body+clamp(wrap(Math.atan2(p.vy,p.vx)-p.body),-.22,.22))
  }
- let write=0; const contacts=[];
+ let write=0; const contacts=[];collisions(g.bullets,contacts);
  for(const bullet of g.bullets){
   const n=bullet.a+DT;let t=bullet.a,live=true;
   while(live&&t<n-1e-10){
@@ -636,7 +682,7 @@ function step(g,left=idle,right=idle){
    if(end>=l.end-1e-9){
     bullet.i++;
     if(bullet.i>=bullet.path.length){live=false;break}
-    g.events.push({type:'bounce',x:l.X,y:l.Y,side:bullet.owner,id:bullet.id})
+    g.events.push({type:'bounce',x:l.X,y:l.Y,side:bullet.owner,id:bullet.id,at:t-bullet.a})
    }
   }
   bullet.a=n;if(live)g.bullets[write++]=bullet
@@ -644,10 +690,20 @@ function step(g,left=idle,right=idle){
  // The order of bullets in the array is not an order of impact.
  g.bullets.length=write;
  if(contacts.length){
-   contacts.sort((a,b)=>a.at-b.at||a.id-b.id);
+   const removed=new Map();
+   contacts.sort((a,b)=>a.at-b.at||Number(!!b.clash)-Number(!!a.clash)||a.id-b.id||a.other-b.other);
    let lethal=Infinity;
    for(const hit of contacts){
      if(hit.at>lethal+EPS)break;
+     if(removed.has(hit.id))continue;
+     if(hit.clash){
+       if(removed.has(hit.other))continue;
+       removed.set(hit.id,hit.at);removed.set(hit.other,hit.at);
+       g.clashes++;
+       g.events.push({...hit,type:'clash',tick:g.tick,side:1});
+       continue;
+     }
+     removed.set(hit.id,hit.at);
      if(hit.victim===0){
        const ward=g.ward;
        if(g.tick<ward.until){
@@ -670,6 +726,10 @@ function step(g,left=idle,right=idle){
        g.events.push({...hit,type:'shatter',side:hit.victim,x:p.x,y:p.y,angle:p.angle,body:p.body});
      }
    }
+   if(removed.size){
+     g.bullets=g.bullets.filter(s=>!removed.has(s.id));
+     g.events=g.events.filter(q=>q.type!=='bounce'||(q.at<=lethal+EPS&&(!removed.has(q.id)||q.at<removed.get(q.id)-EPS)));
+   }
  }
  g.tick++;
 
@@ -679,7 +739,7 @@ function step(g,left=idle,right=idle){
  }
  return g
 }
-return {COL,ROW,C,W,H,R,S,HZ,DT,STEP,V,TURN,SPEED,LIFE,CAP,BOUNCE,CD,LIMIT,TAU,HIT,HALF,MG_DELAY,MG_CAP,GUARD,BOOST,
+return {COL,ROW,C,W,H,R,S,HZ,DT,STEP,V,TURN,SPEED,LIFE,CAP,BOUNCE,CD,LIMIT,TAU,HIT,HALF,MG_DELAY,MG_CAP,GUARD,BOOST,intercept,
  rand,clamp,wrap,cell,cx,cy,rect,expand,map,cast,trace,visible,create,position,move,step,impact,idle};
 });
 
@@ -1223,6 +1283,316 @@ return {UNIT,N,encode,make}
 })(globalThis);
 
 ;
+// Predict shell–shell contacts solely from currently visible projectiles.
+// Predictions are rechecked in the live physics engine at every update.
+(function(root){
+'use strict';
+const A=root.Arena,P=root.Pilot,M=root.MouseRoute;
+const {trace,visible,clamp,cell,cx,cy,TURN,STEP,HZ,DT,SPEED,HIT,TAU,V,CAP}=A;
+const {min,max,abs,cos,sin,atan2,sqrt}=Math;
+const hypot=(x,y)=>sqrt(x*x+y*y);
+const turnRate=TURN*DT;
+function prepare(g){
+ const n=g.bullets.length;
+ let count=0;
+ const queue=[],ends=new Map();
+ for(let i=0;i<n;i++){
+   for(let j=0;j<i;j++){
+     const a=g.bullets[i],b=g.bullets[j];if(a.owner===b.owner)continue;
+     const hit=A.intercept(a,b,1.32);
+     if(hit)queue.push(hit)
+   }
+ }
+ queue.sort((a,b)=>a.at-b.at||a.id-b.id||a.other-b.other);
+ for(const hit of queue){
+   if(ends.has(hit.id)||ends.has(hit.other))continue;
+   ends.set(hit.id,hit.at);ends.set(hit.other,hit.at);
+ }
+ return ends
+}
+function impactOf(g,shot,ends,limit){
+ let soon=limit+1,victim=null;
+ for(const q of g.bullets){
+   if(q.owner!==0)continue;
+   const cap=min(limit,soon,ends.get(q.id)??limit);
+   const hit=A.intercept(shot,q,cap);
+   if(hit&&hit.at<soon-1e-7&&hit.at<(ends.get(q.id)??9)-1e-7){
+     soon=hit.at;victim=q;
+   }
+ }
+ return victim?{at:soon,victim}:null
+}
+function defensive(g,p,e,move,aim,ends,policy,active){
+ if(p.cooldown>6||active>=CAP||!policy.intercept)return null;
+ if(aim.fire&&aim.eta<.14&&g.ward.left===0&&g.tick>=g.ward.until)return null;
+ // A hard block only when a shot threatens the chassis/escape lane.
+ // If none of these projectiles reach the tank, save the round.
+ let best=null;
+ for(const q of g.bullets){
+   if(q.owner===1||hypot(q.x-p.x,q.y-p.y)>257)continue;
+   let closest=Infinity,at=10,risk=0,approach=0;
+   const cutoff=min(.65,ends.get(q.id)??.65),speed=A.V*g.boost;
+   const possible=[];
+   for(let j=q.i;j<q.path.length;j++){
+     const leg=q.path[j],start=max(0,leg.start-q.a),end=min(cutoff,leg.end-q.a);
+     if(end<start||start>=cutoff)break;
+     const x=leg.x+leg.vx*(q.a-leg.start)-p.x;
+     const y=leg.y+leg.vy*(q.a-leg.start)-p.y;
+     const dot=x*leg.vx+y*leg.vy;
+     const globalTime=clamp(-dot/(SPEED*SPEED),start,end);
+     const mx=leg.vx-move.dx*speed,my=leg.vy-move.dy*speed;
+     const laneTime=clamp(-(x*mx+y*my)/max(1,mx*mx+my*my),start,end);
+     const stationary=hypot(x+leg.vx*globalTime,y+leg.vy*globalTime);
+     const along=hypot(x+mx*laneTime,y+my*laneTime);
+     const width=min(stationary+6,along);
+     if(width<closest){closest=width;at=along<stationary+6?laneTime:globalTime}
+     if(dot>=0)continue;
+     // Solve |b+v*t|=SPEED*t. The quadratic term cancels for equal-speed shells.
+     const time=-(x*x+y*y)/(2*dot);
+     if(time<=0||time>end+.012||time<start-.012)continue;
+     const ix=x+leg.vx*time,iy=y+leg.vy*time;
+     if(hypot(ix,iy)<3)continue;
+     possible.push({angle:atan2(iy,ix),time});
+   }
+   if(closest>33||!possible.length)continue;
+   const danger=move.hit<1.2||move.valid<5||move.contact<.28||move.margin<25;
+   if(!danger||at>.56)continue;
+   for(const candidate of possible){
+     const offset=A.wrap(candidate.angle-p.angle);
+     const nturn=max(0,abs(offset)-turnRate)/TURN;
+     if(nturn>candidate.time+.035||candidate.time>=at+.015)continue;
+     const barrel=p.angle+clamp(offset,-turnRate,turnRate);
+     const aligned=abs(A.wrap(barrel-candidate.angle))*max(1,candidate.time*SPEED)<6.8;
+     const value=1.5/(.25+at)+max(0,27-closest)*.19-nturn*4+(danger?1.6:0);
+     if(best&&value<=best.value)continue;
+     if(!aligned||p.cooldown>1){
+       if(!aim.fire&&(move.hit<1||move.valid<4||g.ward.until-g.tick>8))
+         best={value,aim:candidate.angle,fire:false,hops:-1,eta:at,len:0,score:value,interceptor:true};
+       continue;
+     }
+     const shell={x:p.x,y:p.y,i:0,a:0,id:g.serial,owner:1,path:trace(g.board,p.x,p.y,barrel)};
+     const actual=impactOf(g,shell,ends,min(at+.013,candidate.time+.02));
+     if(!actual||actual.victim!==q)continue;
+     if(aim.fire&&move.hit>1.4&&move.valid>4&&move.margin>25&&g.ward.until<=g.tick)continue;
+     best={value,aim:barrel,shell,fire:true,hops:0,eta:actual.at,len:actual.at*SPEED,score:value,interceptor:true,block:actual};
+   }
+ }
+ return best
+}
+root.ShellGuard={prepare,impactOf,defensive};
+})(globalThis);
+
+;
+(function(root){
+'use strict';
+const A=root.Arena,P=root.Pilot,M=root.MouseRoute;
+const {min,max,abs,sqrt,hypot}=Math;
+const length=(x,y)=>sqrt(x*x+y*y);
+const legal=(board,x,y,r=0)=>board.bodyBoxes.every(q=>x<=q.x0-r||x>=q.x1+r||y<=q.y0-r||y>=q.y1+r);
+function create(gear){
+ let next=0,nav=null,last=null,until=0,heat=0,aux=null;
+ function field(board,p,e){
+   const net=M.graph(board),points=net.points,n=points.length;
+   if(!aux||n!==aux.n)aux={n,df:new Float64Array(n),db:new Float64Array(n),f:new Int16Array(n),used:new Uint8Array(n),gate:new Float64Array(n)};
+   const {df,db,f,used,gate}=aux;
+   function distances(u,D,mine){
+     D.fill(Infinity);used.fill(0);
+     if(mine){f.fill(-1);gate.fill(Infinity)}
+     for(let i=0;i<n;i++){
+       const q=points[i];
+       if(q.blocked)continue;
+       const dx=q.x-u.x,dy=q.y-u.y,rr=dx*dx+dy*dy;
+       if(rr>(mine?345:490)**2||!A.visible(board.bodyBoxes,u.x,u.y,q.x,q.y))continue;
+       D[i]=sqrt(rr);
+       if(mine)gate[i]=df[i]-D[i];
+     }
+     for(let turn=0;turn<n;turn++){
+       let best=mine?510:1300,at=-1;
+       for(let i=0;i<n;i++)if(!used[i]&&D[i]<best){best=D[i];at=i}
+       if(at<0)break;
+       used[at]=1;
+       for(let j=0;j<net.links[at].length;j++){
+         const link=net.links[at][j],to=link[0],cost=best+link[1];
+         if(cost>=D[to]-.0001||used[to])continue;
+         D[to]=cost;
+         if(mine){f[to]=at;gate[to]=min(gate[at],df[to]-cost)}
+       }
+     }
+   }
+   distances(e,df,false);distances(p,db,true);
+   return {points,df,db,f,gate};
+ }
+ function plan(g,p,e,m,visible,d){
+   if(!gear.orbit||g.boost>1)return null;
+   const b=g.board,t=g.tick;
+   const close=(e.vx*(p.x-e.x)+e.vy*(p.y-e.y))/d;
+   const moving=length(e.vx,e.vy);
+   heat=heat*.919+(moving>85&&close>48?.081:0);
+   if(heat>.36)until=t+100;
+   if(m.still>24||moving<23&&t>until||d>570||t-m.lastProgress>460&&t-m.lastShot>90){
+      nav=null;return null;
+   }
+   const hurry=heat>.32||until>t;
+   if(!hurry&&d>165||!visible&&b.dist[A.cell(e.x,e.y)*96+A.cell(p.x,p.y)]>9&&d>340){nav=null;return null}
+   if(nav&&next>t&&length(nav.x-p.x,nav.y-p.y)>5&&A.visible(b.bodyBoxes,p.x,p.y,nav.x,nav.y)&&m.jam<3)return nav;
+   const {points,df,db,f,gate}=field(b,p,e);
+   let best=-Infinity,choice=-1,dir=null;
+   const goal=gear.fleeRange??320,look=gear.fleeSpan??230,cover=gear.fleeCover??55;
+   const amp=(g.ward.until>t?1.26:1);
+   for(let i=0;i<points.length;i++){
+     const span=db[i],lead=df[i]-span;
+     if(span>490||!Number.isFinite(lead)||span<52)continue;
+     const q=points[i];
+     let k=i;while(f[k]>=0)k=f[k];
+     const c=points[k],ux=c.x-p.x,uy=c.y-p.y,len=length(ux,uy)||.01;
+     if(len<.5)continue;
+     const forward=(ux*m.prevX+uy*m.prevY)/len;
+     const dot=(ux*(p.x-e.x)+uy*(p.y-e.y))/(len*d);
+     const transverse=(uy*(p.x-e.x)-ux*(p.y-e.y))/(len*d);
+     const ready=!!last&&last.index===i;
+     const edge=min(q.x,A.W-q.x,q.y,A.H-q.y);
+     const exits=b.links[A.cell(q.x,q.y)].length;
+     const obstruction=A.visible(b.padded,q.x,q.y,e.x,e.y);
+     const firstOpen=A.visible(b.padded,c.x,c.y,e.x,e.y);
+     const rushScore=clampLong(min(lead,gate[i]),goal);
+     const distancePenalty=(lead<109?1.85:1)*max(0,122-lead);
+     const directRisk=visible&&firstOpen&&dot>.69;
+     const value=rushScore*amp-distancePenalty-abs(look-span)*.204+
+        forward*26+abs(transverse)*13+(ready?20:0)+min(3,exits)*7-
+        max(0,70-edge)*.31-(exits<=1?73:0)-(directRisk?22:0)
+        +(!obstruction?cover:0)+(!firstOpen?cover*.47:0)
+        -max(0,df[i]-590)*.14+(hurry?0:-abs(lead-goal)*.12);
+     if(value>best){best=value;choice=i;dir=k}
+   }
+   if(choice<0){nav=null;return null}
+   last={index:choice};next=t+14;
+   let q=points[dir];
+   // Avoid shaving a corner so early that the tank hits the post.
+   if(length(q.x-p.x,q.y-p.y)<2)return null;
+   nav={x:q.x,y:q.y,rally:true,orbit:true,goal:choice};
+   return nav
+ }
+ function clampLong(v,goal){
+   return min(v,goal)+(v>goal?.06*(v-goal):0);
+ }
+ return {plan}
+}
+root.EscapePlan={create};
+})(globalThis);
+
+;
+// Long cover: keep a clear route around a large obstacle instead of being flushed
+// into a small side pocket. This computes from the actual playfield at run time.
+(function(root){
+'use strict';
+const A=root.Arena;
+const {hypot,min,max,abs}=Math;
+function create(w){
+ let active=false,index=-1,direction=1,lastPlan=-100,main=null,blocked=0,expiry=0,close=0,via=null;
+ function run(g,p,e,m,d,sight,priority){
+   if(!w.ring||g.boost!==1)return null;
+   const b=g.board;
+   if(!b.campus)return null;
+   const t=g.tick;
+   // One learned plan, applicable to either wing. Only commit if a fast
+   // pursuer and an actual long, closed block are present.
+   if(priority&&t>30&&hypot(e.vx,e.vy)>50&&d<=(w.startGap||386))close++;else close=max(0,close-1);
+   if(hypot(e.vx,e.vy)>68)expiry=t+49;
+   if(t>expiry||m.still>22||d>625||(t-m.lastProgress>550&&t-m.lastShot>168)){
+     index=-1;active=false;return null
+   }
+   const pad=(w.radius||23.6)-A.HALF;
+   if(!active){
+     if(close<2)return null;
+     const opts=b.walls.filter(a=>a.type==='college');
+     let high=-1e9;
+     for(const q of opts){
+       const x0=q.x0-pad,x1=q.x1+pad,y0=q.y0-pad,y1=q.y1+pad;
+       const pts=[{x:x0,y:y1},{x:x1,y:y1},{x:x1,y:y0},{x:x0,y:y0}];
+       for(let i=0;i<4;i++){
+         const a=pts[i];let l=hypot(p.x-a.x,p.y-a.y),route=null;
+         if(l>450)continue;
+         if(!A.visible(b.bodyBoxes,p.x,p.y,a.x,a.y)){
+           // One tangent corner can unlock a long, safe straight.
+           let candidate=Infinity;
+           for(const q of root.MouseRoute.graph(b).points){
+             if(q.blocked)continue;
+             const length=hypot(q.x-p.x,q.y-p.y)+hypot(q.x-a.x,q.y-a.y);
+             if(length>l+50||length>=candidate)continue;
+             if(!A.visible(b.bodyBoxes,p.x,p.y,q.x,q.y)||!A.visible(b.bodyBoxes,q.x,q.y,a.x,a.y))continue;
+             candidate=length;route=q;
+           }
+           if(!route)continue;
+           l=candidate;
+         }
+         const sep=hypot(e.x-a.x,e.y-a.y);
+         const adv=sep-l;
+         for(const dir of [-1,1]){
+           const second=pts[(i+dir+4)%4];
+           const x=second.x-a.x,y=second.y-a.y;
+           const dist0=hypot(x,y);
+           const risk=A.visible(b.bodyBoxes,e.x,e.y,second.x,second.y);
+           const initial=dist0?((a.x-p.x)*x+(a.y-p.y)*y)/(dist0*max(1,l)):0;
+           const next=hypot(e.x-second.x,e.y-second.y)-dist0-l;
+           const score=adv*.68-min(l,300)*.12+(risk?min(next,260)*.38:75)+initial*41+min(d,180)*.13;
+           if(score>high){high=score;main=pts;direction=dir;index=i;via=route}
+         }
+       }
+     }
+     if(index<0)return null;
+     active=true;blocked=0;lastPlan=t
+   }
+   let a=main[index],next=main[(index+direction+4)%4];
+   if(via&&!A.visible(b.bodyBoxes,p.x,p.y,a.x,a.y)&&hypot(via.x-p.x,via.y-p.y)>1.1&&m.jam<6&&t-lastPlan<75){
+     return {x:via.x,y:via.y,rally:true,orbit:true,ring:true}
+   }
+   via=null;
+   const from=hypot(a.x-p.x,a.y-p.y);
+   const canTurn=A.visible(b.bodyBoxes,p.x,p.y,next.x,next.y);
+   if(canTurn&&(from<40||!A.visible(b.bodyBoxes,p.x,p.y,a.x,a.y))||from<1.4){
+     index=(index+direction+4)%4;a=main[index];next=main[(index+direction+4)%4];lastPlan=t;
+   }
+   if(!A.visible(b.bodyBoxes,p.x,p.y,a.x,a.y)){
+     const pre=main[(index-direction+4)%4];
+     if(A.visible(b.bodyBoxes,p.x,p.y,pre.x,pre.y)&&hypot(p.x-pre.x,p.y-pre.y)<88)a=pre;
+     else {active=false;index=-1;return null}
+   }
+   const ux=a.x-p.x,uy=a.y-p.y;
+   if(d<183&&sight&&((e.x-p.x)*ux+(e.y-p.y)*uy)>max(1,hypot(ux,uy))*d*.73)blocked++;
+   else blocked=0;
+   if(m.jam>8||blocked>2||t-lastPlan>206){
+     active=false;index=-1;close=0;return null
+   }
+   // Match the target's progress around the block. Getting half a lap ahead
+   // invites an easy cut-off by a shortcut in the opposite direction.
+   const base=main[0],east=main[1].x,north=main[2].y;
+   const width=east-base.x,height=base.y-north,perimeter=2*(width+height);
+   function where(u){
+     const x=A.clamp(u.x,base.x,east),y=A.clamp(u.y,north,base.y);
+     const choices=[[x,base.y,x-base.x],[east,y,width+base.y-y],[x,north,width+height+east-x],[base.x,y,2*width+height+y-north]];
+     let best=Infinity,arc=0;
+     for(const [X,Y,s] of choices){
+       const v=(X-u.x)**2+(Y-u.y)**2;
+       if(v<best){best=v;arc=s}
+     }
+     return {arc,dist:Math.sqrt(best)};
+   }
+   const A0=where(p),B0=where(e),delta=((A0.arc-B0.arc)*direction+perimeter)%perimeter;
+   let pace=1;
+   if(delta>perimeter*.56&&A0.dist<25&&B0.dist<32&&t-lastPlan>20){
+     direction=-direction;index=(index+direction+4)%4;a=main[index];lastPlan=t;
+   }else if(!sight&&B0.dist<145&&A0.dist<28&&delta>perimeter*.26&&delta<perimeter*.56){
+     const target=w.spacing??.305;
+     pace=A.clamp((target*perimeter+39-delta)/39,.08,1);
+   }
+   return {x:a.x,y:a.y,rally:true,orbit:true,ring:true,pace,delta};
+ }
+ return {run};
+}
+root.Patrol=create;
+})(globalThis);
+
+;
 // RICO / Hunt. No controls, no look-ahead into player commands. All predictions use the
 // last committed world snapshot. Difficulty comes from evasion and shot selection only.
 (function(root){'use strict';
@@ -1232,9 +1602,9 @@ const {abs,sin,cos,atan2,sqrt,max,min}=Math,dist=(x,y)=>sqrt(x*x+y*y);
 const axes=Array.from({length:24},(_,i)=>[cos(i*TAU/24),sin(i*TAU/24)]);
 const defaults={range:332,guardRange:361,awareness:0.95,pressure:1,cover:1,lead:1,
   evasion:1,near:.7,commit:1.4,banks:1,anticipate:1.3,flank:.6,breach:460,charge:22,gate:58,
-  net:1,adaptive:true,shield:.36,feint:.4};
+  net:1,adaptive:true,shield:.36,feint:.4,intercept:1,reroute:1,project:1,orbit:1,ring:1};
 const rate=TURN*DT;
-function castShot(board,p,angle){return {x:p.x,y:p.y,owner:1,path:trace(board,p.x,p.y,angle),a:0,i:0}}
+function castShot(board,p,angle){return {x:p.x,y:p.y,owner:1,path:trace(board,p.x,p.y,angle),a:0,i:0,id:2147483647}}
 function create(seed,cfg={}){
  let V=A.V;
  const w={...defaults,...cfg},rand=A.rand(seed^0xB17DEC);
@@ -1242,6 +1612,10 @@ function create(seed,cfg={}){
  const memory={vx:0,vy:0,same:0,flank:rand()>.5?1:-1,shift:0,prevX:0,prevY:0,mode:'hunt',jam:0,
    lastShot:-100,lastProgress:0,lastTag:0,denied:0,aim:null,td:0,hunt:null,last:null,route:null};
  const drive=M.driver();
+ const Guard=root.ShellGuard;
+ const escape=root.EscapePlan.create(w);
+ const patrol=root.Patrol(w);
+ let expiry=new Map();
  let destination=null,selected=-40;
  // Choose a lane before the opponent clears the next corner. Prefer two exits
  // and a side shot over having to reverse in a passage full of our own shells.
@@ -1379,8 +1753,14 @@ function create(seed,cfg={}){
      }else if(m.double)candidates.push({...m.double,score:m.double.score-.08});
    }
    candidates.sort((a,b)=>b.score-a.score);
-   let track=null;
+   let track=null,backup=null,seen=0;
    for(const a of candidates){
+     if(!backup)backup=a;
+     if(w.reroute&&g.bullets.length&&a.eta>.065&&seen++<24){
+       const planned=castShot(b,p,a.aim);
+       const obstacle=Guard.impactOf(g,planned,expiry,min(1.2,(a.len-HIT)/SPEED));
+       if(obstacle){m.deflectedPlans=(m.deflectedPlans||0)+1;continue}
+     }
      const diff=wrap(a.aim-p.angle);
      const canTurn=abs(diff)<=rate+.000001;
      const barrel=canTurn?a.aim:p.angle+clamp(diff,-rate,rate);
@@ -1397,7 +1777,7 @@ function create(seed,cfg={}){
      if(a.score<track.score-.24&&abs(wrap(track.aim-p.angle))<.55)break;
      return {...a,aim:barrel,fire:true,shell:h,eta};
    }
-   return track||fallback;
+   return track||backup||fallback;
  }
  // Sample exact piecewise reflected trajectories at 30 Hz. The safety radius
  // covers the maximum motion of a near-tangent pass between adjacent samples.
@@ -1410,10 +1790,12 @@ function create(seed,cfg={}){
    const tentative=aim.shell;
    for(let k=0;k<g.bullets.length+(tentative?1:0);k++){
      const o=k===g.bullets.length?tentative:g.bullets[k];
+     const expires=aim.block&&(o===tentative||aim.block.victim===o)?aim.block.at:expiry.get(o.id);
      if((o.x-p.x)**2+(o.y-p.y)**2>((SPEED+V)*look*step+68)**2)continue;
      let row=o.i;
      for(let i=1;i<=look;i++){
        const t=i*step,age=o.a+t;
+       if(expires!=null&&t>expires+1e-6)break;
        while(row<o.path.length&&age>o.path[row].end)row++;
        if(row>=o.path.length)break;
        if(!row&&o.owner===1)continue;
@@ -1508,6 +1890,10 @@ function create(seed,cfg={}){
          score-=clamp(arrive-.42,0,2.2)*lower*3.7;
          if(distance<75&&angular<.62&&e.cooldown<4&&!canFinish)score-=18;
        }
+     }else if(nav.orbit){
+       score+=progress*(w.fleePush??25)+.5*(ax*ax+ay*ay);
+       if(!exposed)score+=1.4;
+       if(distance<140)score-=.06*(140-distance);
      }else if(nav.rally){
        score+=progress*(d<270?10.9:8.1)*w.commit;
        if(d<260&&progress<0)score-=2;
@@ -1518,7 +1904,7 @@ function create(seed,cfg={}){
      }else if(!sight&&bank){
        score+=1.16*progress+.9*(ax*ax+ay*ay)-.7*closure;
      }
-     if(!m.strike&&(running||exposed||d<223)){
+     if(!m.strike&&!nav.orbit&&(running||exposed||d<223)){
        const atRisk=danger>.42||protectedNow||!ready;
        const driveTo=gate*(nav.rally?1.3:2.65)-(protectedNow?.94:.25)-danger*.83;
        score+=driveTo*closure+(.83*abs(cross)+.54*flank*cross)*(3.4+1.35*danger)*w.flank;
@@ -1752,9 +2138,26 @@ function create(seed,cfg={}){
      const cut=P.future(b,e,e.vx,e.vy,min(.36,d/V*.47));
      if(visible(b.bodyBoxes,p.x,p.y,cut.x,cut.y))nav=cut;
    }
+   expiry=w.project&&enemyCount&&active?Guard.prepare(g):new Map();
    let shot=shoot(g,p,e,d,nav,sight,cooling,active);
-   if(!m.strike)nav=flankGoal(g,p,e,sight,d,cooling,enemyCount,nav,shot);
+   if(shot.shell&&enemyCount&&w.project)shot.block=Guard.impactOf(g,shot.shell,expiry,.97);
+   if(!m.strike){
+     const wide=escape.plan(g,p,e,m,sight,d);
+     nav=patrol.run(g,p,e,m,d,sight,!!wide)||wide||flankGoal(g,p,e,sight,d,cooling,enemyCount,nav,shot);
+   }
    let mv=steer(g,p,e,d,nav,sight,shot,cooling,active,enemyCount);
+   if(enemyCount&&w.intercept&&p.cooldown<=6){
+     const guard=Guard.defensive(g,p,e,mv,shot,expiry,w,active);
+     if(guard){
+       if(!guard.fire)shot=guard;
+       else{
+         const escape=steer(g,p,e,d,nav,sight,guard,cooling,active,enemyCount);
+         if(escape.hit>=mv.hit&&((escape.valid>mv.valid&&mv.valid<7)||escape.margin>mv.margin+1.7||escape.hit>mv.hit||mv.contact<.17&&!shot.fire)){
+           shot=guard;mv=escape;m.interceptions=(m.interceptions||0)+1
+         }
+       }
+     }
+   }
    if(shot.fire&&(mv.hit<1.5||mv.margin<23.8&&mv.valid<6)){
      const noShot={...shot,shell:null,fire:false};
      const safer=steer(g,p,e,d,nav,sight,noShot,cooling,active,enemyCount);
@@ -1763,6 +2166,13 @@ function create(seed,cfg={}){
      }
    }
    if(shot.fire)m.lastShot=g.tick;
+   if(nav.ring&&mv.hit>2&&mv.contact>.21){
+     const x=nav.x-p.x,y=nav.y-p.y,length=max(V*step,dist(x,y));
+     const aligned=(x*mv.dx+y*mv.dy)/length;
+     if(!g.bullets.length||aligned>.974||mv.margin>52&&dist(x,y)<28){
+       mv.dx=x/length*(nav.pace??1);mv.dy=y/length*(nav.pace??1);
+     }
+   }
    if(!sight&&!nav.rally&&mv.contact>.28&&g.tick-m.lastShot>124&&!g.bullets.length){
      const x=nav.x-p.x,y=nav.y-p.y,limit=max(V*step,dist(x,y));
      if(limit>0){mv.dx=x/limit;mv.dy=y/limit}
@@ -2455,19 +2865,19 @@ return {create};
 
 </script>
 <script id="part4">
-// In-memory commands for this round only. Exactly reproduce both drivers without
+// Exact commands for this round. Reproduce both drivers without
 // running any prediction during playback. Only a user click can download a copy.
 (function(root){
 'use strict';
 const A=root.Arena;
 function make(g){
- return {format:1,arena:g.board.seed,boss:g.boost>1,boost:g.boost,totem:g.ward.total===20,mg:g.mg,rows:[]};
+ return {format:2,arena:g.board.seed,boss:g.boost>1,boost:g.boost,totem:g.ward.total===20,mg:g.mg,rows:[]};
 }
 function push(t,a,b){
  t.rows.push([a.dx,a.dy,a.aim,Number(a.fire),b.dx,b.dy,b.aim,Number(b.fire)])
 }
 function assertTape(t){
- if(!t||t.format!==1||!Number.isSafeInteger(t.arena)||t.arena<1||t.arena>999999||
+ if(!t||t.format!==2||!Number.isSafeInteger(t.arena)||t.arena<1||t.arena>999999||
    !Array.isArray(t.rows)||!t.rows.length||t.boost!==(t.boss?A.BOOST:1)||
    typeof t.totem!=='boolean'||typeof t.mg!=='boolean'||typeof t.boss!=='boolean')throw Error('不兼容的回放');
  for(const row of t.rows)if(!Array.isArray(row)||row.length!==8||!row.every(Number.isFinite))throw Error('回放指令不完整');
@@ -2496,6 +2906,80 @@ root.Reel={make,push,play,assertTape};
 
 </script>
 <script id="part5">
+// Opt-in transfer. Only real, completed blue victories are written to the local
+// store. Playback never adds a result, even if opened in a second browser.
+(function(root){
+'use strict';
+const limit=12,store='victories',cache=new Map();
+const service=''; // Enabled only after the owner deploys the receiver.
+const rule='tq2-contact-v1';
+let connection=null;
+function database(){
+ if(!connection)connection=new Promise((resolve,reject)=>{
+   try{
+     const req=indexedDB.open('quyuan-quixote',1);
+     req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(store))req.result.createObjectStore(store,{keyPath:'key'})};
+     req.onsuccess=()=>{req.result.onversionchange=()=>{req.result.close();connection=null};resolve(req.result)};
+     req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('local history unavailable'));
+   }catch(e){reject(e)}
+ });
+ return connection
+}
+async function perform(mode,logic){
+ const db=await database();
+ return new Promise((resolve,reject)=>{
+   const tx=db.transaction(store,mode),s=tx.objectStore(store);
+   let out;
+   tx.oncomplete=()=>resolve(out);tx.onabort=()=>reject(tx.error);tx.onerror=()=>reject(tx.error);
+   logic(s,r=>{out=r});
+ });
+}
+function order(a,b){return b.date-a.date}
+function compact(v){
+ const {format,arena,boss,boost,totem,mg,rows}=v.tape;
+ return {version:rule,format,arena,boss,boost,totem,mg,rows};
+}
+async function add(tape,g){
+ if(!g.ended||g.winner!==0||tape.rows.length!==g.tick||tape.label||!tape.rows.length)return 'skip';
+ const date=Date.now(),death=g.kills[0],key=date.toString(36)+'-'+Math.random().toString(36).slice(2,9);
+ const item={key,date,tape:{...tape,rows:tape.rows.slice()},ticks:g.tick,own:g.ward.bySelf,enemy:g.ward.byEnemy,
+   remaining:g.ward.left,clashes:g.clashes,bank:death?.bounces||0,self:death?.owner===1};
+ try{
+   await perform('readwrite',(s,done)=>{
+     s.put(item);const request=s.getAllKeys();
+     request.onsuccess=()=>{const keys=request.result.sort();for(let i=0;i<keys.length-limit;i++)s.delete(keys[i]);done(true)};
+   });
+   return 'saved'
+ }catch(err){
+   cache.set(key,item);
+   while(cache.size>limit)cache.delete(cache.keys().next().value);
+   return 'temp'
+ }
+}
+async function list(){
+ try{
+   const from=await perform('readonly',(s,done)=>{const r=s.getAll();r.onsuccess=()=>done(r.result)});
+   return [...from,...cache.values()].sort(order).slice(0,limit);
+ }catch(e){return [...cache.values()].sort(order)}
+}
+async function drop(key){
+ if(cache.has(key))return cache.delete(key);
+ await perform('readwrite',(s,done)=>{s.delete(key);done(true)});
+ return true
+}
+async function send(v){
+ if(!service)throw Error('暂未接通收集端');
+ const body=JSON.stringify(compact(v));
+ if(body.length>1500000)throw Error('此局较长，请使用导出');
+ const q=await fetch(service,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body});
+ if(!q.ok)throw Error('未提交，记录仍保存在本机');
+ return (await q.json()).received===true;
+}
+root.Victories={add,list,drop,send,compact,rule,limit,online:!!service};
+})(globalThis);
+
+</script>
+<script id="part6">
 globalThis.ArcadeView=(()=>{
  'use strict';
  const A=Arena,{W,H,TAU,clamp,rand}=A,{sin,cos,min,max,PI}=Math;
@@ -2753,7 +3237,17 @@ globalThis.ArcadeView=(()=>{
      for(const o of opts.fx){
        const t=(now-o.atTick)/60;if(t<0)continue;
        const {x,y}=pt(o.x,o.y,5);
-       if(o.type==='revive')revive(c,o,x,y,t,low);
+       if(o.type==='clash'&&t<.25){
+         const a=1-t/.25;
+         c.save();c.globalAlpha=a;
+         fade(c,x,y,27,team[0].glow,.49);
+         disk(c,x,y,3+16*(1-a),null,'#fff2c1',1.65*a+.2);
+         if(t<.077)disk(c,x,y,6*a,'#fffbe6');
+         for(let j=0;j<10;j++){
+           const angle=j*TAU/10+o.id*.813,d=(17+9*sin(j*7.4))*Math.sqrt(1-a);
+           line(c,x+d*cos(angle),y+d*sin(angle),x+(d+8*a)*cos(angle),y+(d+8*a)*sin(angle),j%2?'#ffb67a':'#70eaff',2.1);
+         }c.restore();
+       }else if(o.type==='revive')revive(c,o,x,y,t,low);
        else if(o.type==='shatter')shatter(c,o,x,y,t,is3d,low);
        else if(t<.19){
          const a=1-t/.19;
@@ -2780,7 +3274,7 @@ globalThis.ArcadeView=(()=>{
 })();
 
 </script>
-<script id="part6">
+<script id="part7">
 // Short original game sounds. All are synthesized locally from envelopes and filtered noise.
 globalThis.SparkSound=(()=>{
  let context=null,bus,noise,enabled=true,lastWall=-2;
@@ -2817,7 +3311,9 @@ globalThis.SparkSound=(()=>{
  function effect(e){
   if(!enabled||!context||context.state!=='running')return;
   const t=context.currentTime;
-  if(e.type==='bounce'){
+  if(e.type==='clash'){
+    emit(t,2550,86,.086,.123,'hiss');emit(t,617,153,.057,.064,'triangle');
+  }else if(e.type==='bounce'){
     if(t-lastWall<.072)return;
     lastWall=t;emit(t,2150,1030,.034,.04,'hiss');emit(t,1380,780,.031,.018);
   }else if(e.type==='shot'){
@@ -2842,7 +3338,7 @@ globalThis.SparkSound=(()=>{
 })();
 
 </script>
-<script id="part7">
+<script id="part8">
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id),shell=$('shell'),canvas=$('pitch'),A=Arena,fxSound=SparkSound;
@@ -2851,12 +3347,12 @@ const reelMarker='__REEL_CONTENT_'+'LOCAL__';
 $('tape').textContent=reelMarker;
 const offlineCopy='<!doctype html>\n'+document.documentElement.outerHTML;
 $('tape').textContent='null';
-let tape=null;
+let tape=null,archiveState='',clashUntil=0;
 const view=ArcadeView.viewport(canvas,$('world')),input=Driver.player();
 const small=window.matchMedia('(pointer: coarse)'),low=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const icon=k=>'<svg aria-hidden="true"><use href="#ico'+k+'"/></svg>';
 document.querySelectorAll('i[data-icon]').forEach(x=>x.innerHTML=icon(x.dataset.icon));
-const config={boss:true,totem:true,mg:true};
+const config={boss:false,totem:true,mg:true};
 const record=[[0,0],[0,0]],totals=()=>record[Number(config.boss)];
 const layout=$('stage'),panel=$('panel');
 let seed=531,g,brain,action=A.idle,phase='ready',paused=false,scenic=false,busy=false,viewTarget=false,live=true;
@@ -2929,9 +3425,12 @@ function status(s){
  else if(phase==='ready'){
    head='就绪';note=mobile?'拨动摇杆开战':'移动鼠标开战　·　左键开炮　·　按住右键刹车';
  }else if(s.ended){
-   const me=s.winner===0;head=me?'你赢了':s.winner===1?'唐吉诃德 胜':'同归于尽';tone=me?'win':'hot';
+   const me=s.winner===0;head=me?'胜局 ↗':s.winner===1?'唐吉诃德胜':'同归于尽';tone=me?'win':'hot';
    const why=hit?.victim===hit?.owner?'自己的回弹':hit?.bounces?hit.bounces+' 次反弹':'直击';
-   note=why+(me?' · 剩 '+s.ward.left+' 枚':' · '+s.ward.byEnemy+' 枚被击破')+(mobile?'':'　/　点场地再战');
+   note=(me?'你赢了 · ':'')+why+(me?' · 剩 '+s.ward.left+' 枚':' · '+s.ward.byEnemy+' 枚被击破');
+   if(me&&archiveState==='saved')note+=mobile?' · 已存':' · 已存本机';
+   if(me&&archiveState==='temp')note=mobile?'你赢了 · 请及时导出':'你赢了 · 浏览器存储受限，请在关闭网页前导出';
+   if(!mobile)note+='　/　点场地再战';
  }else if(s.ward.at>0&&s.tick-s.ward.at<=A.GUARD){
    head=s.ward.left?'图腾生效':'最后一枚';tone='gold';
    note=s.ward.left?'抵挡致命一击 · 短暂保护':'保护结束后，一炮即碎';
@@ -2939,6 +3438,8 @@ function status(s){
    head='决胜';tone='hot';note='下一发命中定胜负';
  }else if(s.ward.left<=5&&s.ward.total){
    head='危急';tone='hot';note='还剩 '+s.ward.left+' 枚图腾';
+ }else if(s.tick<clashUntil&&s.clashes>0){
+    head='截击';note='敌我炮弹抵消 · 本局 '+s.clashes+' 次';tone='win'
  }else if(input.brake){head='刹车';note='松开右键继续跟随'}
  if(hint&&time<cueUntil&&!busy){head='提示';note=hint;tone='gold'}
  setText('state',head);setText('note',note);if($('state').dataset.tone!==tone)$('state').dataset.tone=tone;
@@ -3001,7 +3502,7 @@ function release(){
 }
 function still(world){
   const s=Pitch.frame(world,[]);
-  s.ward={...world.ward};s.mg=world.mg;s.boost=world.boost;
+  s.ward={...world.ward};s.mg=world.mg;s.boost=world.boost;s.clashes=world.clashes;
   return s
 }
 function snap(){
@@ -3011,7 +3512,7 @@ function snap(){
 }
 function reset(id=seed){
   release();scenic=false;paused=false;review=null;fx=[];states=[];after=0;acc=0;mark=null;prevPips=null;
-  cueUntil=0;seed=id;phase='ready';
+  cueUntil=0;seed=id;phase='ready';archiveState='';clashUntil=0;
   const board=g&&g.board.seed===id?g.board:Courtyard.board(id);
   g=A.create(board,undefined,config);brain=Hunter.create(seed);action=A.idle;tape=Reel.make(g);
   if(live!==board){view.setMap(board);live=board}
@@ -3026,6 +3527,7 @@ function step(){
  Reel.push(tape,player,rival);
  A.step(g,player,rival);
  for(const e of g.events){
+   if(e.type==='clash')clashUntil=g.tick+30;
    if(e.type!=='shot')fx.push({...e,atTick:g.tick});
    fxSound.effect(e);
  }
@@ -3033,6 +3535,10 @@ function step(){
  snap();
  if(g.tick===1)syncControls();
  if(g.ended){
+   if(g.winner===0){
+     const endedTape=tape;
+     Victories.add(tape,g).then(result=>{if(tape===endedTape){archiveState=result;dirty=true}}).catch(()=>{if(tape===endedTape){archiveState='temp';dirty=true}});
+   }
    if(g.winner<2)totals()[g.winner]++;
    phase='finished';after=0;release();syncControls();
  }
@@ -3092,15 +3598,57 @@ function wholeReview(label=''){
  release();review={at:0,full:true,label:label||tape.label||'',back:paused,runner:Reel.play(tape,g.board,e=>fxSound.effect(e))};
  paused=false;last=performance.now();syncControls()
 }
-function saveMovie(){
- if(!tape.rows.length)return;
- const data=JSON.stringify(tape).replace(/</g,'\\u003c');
- const html=offlineCopy.replace(reelMarker,()=>data);
- const blob=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
- const tag=document.createElement('a');tag.href=blob;
- tag.download='唐吉诃德-'+String(seed).padStart(4,'0')+'-'+(config.boss?'Boss':'同速')+'-'+tape.rows.length+'帧-芝麻冰.html';
+function downloadText(source,type,name){
+ const blob=URL.createObjectURL(new Blob([source],{type}));
+ const tag=document.createElement('a');tag.href=blob;tag.download=name;
  tag.click();setTimeout(()=>URL.revokeObjectURL(blob),30000);
+}
+function saveMovie(chosen=tape){
+ const dataSet=Array.isArray(chosen?.rows)?chosen:tape;
+ if(!dataSet.rows.length)return;
+ const data=JSON.stringify(dataSet).replace(/</g,'\\u003c');
+ const html=offlineCopy.replace(reelMarker,()=>data);
+ downloadText(html,'text/html;charset=utf-8','唐吉诃德-'+String(dataSet.arena).padStart(4,'0')+'-'+(dataSet.boss?'Boss':'同速')+'-'+dataSet.rows.length+'帧-芝麻冰.html');
  notice('已请求保存可离线播放的本局网页')
+}
+async function openVault(){
+ if(!panel.open)windowCard('');
+ const html='<h2>我的胜局</h2><p>这个浏览器会保留最近 12 局蓝方获胜记录。只存在本机，清除站点数据后会丢失。</p><p class="meta">导出的是地图、模式和双方游戏指令。你可以自己保存或交给芝麻冰复盘。不会自动上传。</p><div id="winRows">正在读取…</div><button id="backToGame" class="primary">返回对局</button>';
+ $('content').innerHTML=html;$('backToGame').onclick=()=>panel.close();
+ const container=$('winRows'),entries=await Victories.list();
+ if(!panel.open||$('winRows')!==container)return;
+ container.textContent=entries.length?'':'还未记录胜局。打中橙车一次就能获胜。';
+ for(const item of entries){
+   const v=item.tape;
+   try{Reel.assertTape(v)}catch(_){continue}
+   const card=document.createElement('section');card.className='winRow';
+   const caption=document.createElement('b'),detail=document.createElement('small'),ops=document.createElement('div');
+   caption.textContent=(v.arena===531?'日月广场':'迷宫 '+v.arena)+' · '+(v.boss?'极限 Boss':'同速挑战')+'　'+seconds(item.ticks);
+   detail.textContent=new Date(item.date).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+
+     '　'+(item.self?'对手自伤':item.bank?item.bank+' 次反弹':'直击')+' · 抵消 '+item.clashes+' 次 · 图腾 '+item.remaining;
+   ops.className='rowOps';card.append(caption,detail,ops);
+   const add=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;ops.appendChild(b);return b};
+   add('观看',()=>{
+     if(phase==='running'){detail.textContent='当前对局仍在进行。可先保存回放，或结束本局再观看。';return}
+     panel.close();Object.assign(config,{boss:v.boss,totem:v.totem,mg:v.mg});reset(v.arena);tape=v;wholeReview('本机胜局 · 点回放退出')
+   });
+   add('回放文件',()=>saveMovie(v));
+   add('导出数据',()=>downloadText(JSON.stringify(Victories.compact(item)),'application/json','唐吉诃德-胜局-'+v.arena+'-'+v.rows.length+'.json'));
+   if(Victories.online){
+     const share=add('提交',async()=>{
+       if(!share.dataset.agreed){detail.textContent='同意将本局地图、模式和双方指令交给芝麻冰，用于 AI 训练？提交后服务器可获取网络连接信息。';share.dataset.agreed='1';share.textContent='同意提交';return}
+       share.disabled=true;
+       try{if(!await Victories.send(item))throw Error('状态未知');share.textContent='已提交'}
+       catch(err){share.disabled=false;share.textContent='重试';detail.textContent='提交未完成，记录还在本机。'}
+     })
+   }
+   const del=add('移除',async()=>{
+     if(!del.dataset.check){del.dataset.check='1';del.textContent='确认移除';return}
+     try{await Victories.drop(item.key);card.remove();if(!container.children.length)container.textContent='已清空本机胜局。'}
+     catch(e){detail.textContent='浏览器未能移除这条本机记录。'}
+   });
+   container.appendChild(card)
+ }
 }
 function playReview(){
  if(review){stopReview();return}
@@ -3159,6 +3707,8 @@ function guide(){
  $('watchFile').disabled=$('storeFile').disabled=!tape?.rows.length;
  $('watchFile').onclick=()=>{panel.close();wholeReview()};
  $('storeFile').onclick=()=>{saveMovie();panel.close()};
+ $('content').insertAdjacentHTML('afterbegin','<button id="showHistory">我的胜局 · 查看与导出</button><p class="meta">默认同速挑战。蓝弹和橙弹相遇会抵消，同色弹互不影响。本机仅保存最近 12 场获胜对局，不自动上传。</p>');
+ $('showHistory').onclick=openVault;
  $('padChoice').onclick=()=>{pressMobile=!pressMobile;panel.close();arrange()};
  $('ok').onclick=()=>panel.close();
 }
@@ -3166,6 +3716,7 @@ $('boss').onclick=()=>modify('boss',true);$('fair').onclick=()=>modify('boss',fa
 $('totem').onclick=()=>modify('totem',!config.totem);$('rapid').onclick=()=>modify('mg',!config.mg);
 $('reset').onclick=()=>reset();$('pause').onclick=togglePause;$('replay').onclick=playReview;
 $('movie').onclick=()=>wholeReview();$('archive').onclick=saveMovie;
+$('vault').onclick=openVault;$('state').onclick=openVault;
 $('space').onclick=()=>choose3d(true);$('plan').onclick=()=>choose3d(false);
 $('capture').onclick=toggleCam;$('help').onclick=guide;$('map').onclick=mapDialog;
 $('sound').onclick=()=>{
