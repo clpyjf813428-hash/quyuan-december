@@ -2,6 +2,25 @@
 
 **曲阜师范大学日照校区 · 芝麻冰的个人三维复原**　[初版预览 vol0.00001](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/vol0.00001-license.1)
 
+## 日照校区三维模型 · 12 月 27 日
+
+**[下载 63.1 整校 GLB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-campus-63.1-glb.zip)**　·　[全部模型与校验值](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261227.1)　·　[在浏览器中逛校园](https://clpyjf813428-hash.github.io/quyuan-december/campus/?fine=1)
+
+本次公开了整校校订版和日照馆单体。图书馆补充了大厅、二楼自习区和三楼连廊等细节。全校场景已包含馆内校订。只想改图书馆时，下载日照馆单体即可。
+
+| 用途 | 通用交换格式 | Blender 5.3.1 编辑版 |
+| --- | --- | --- |
+| 整校校订版 · 63.1 | [GLB · 171.1 MiB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-campus-63.1-glb.zip) | [正在上传，先导入 GLB](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261227.1) |
+| 日照馆单体 · 63.1 | [GLB · 29.2 MiB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-library-63.1-glb.zip) | [BLEND · 43.4 MiB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-library-63.1-blender.zip) |
+| 6.3 系列原全景 · 63 | [GLB · 168.6 MiB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-panorama-63-glb.zip) | 供版本对照 |
+| 6.3 系列修正层 · 63 | [GLB · 73.3 MiB](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/quyuan-corrections-63-glb.zip) | 供与 3.1 母版对照 |
+
+下载后请先解压。BLEND 文件从 GLB 导入另存，贴图已打包，另配全景机位和日光。它不包含最初建模的修改器历史。63 和 63.1 整校场景均已合入 63 修正层，无需再次叠加。GitHub 的 Code 压缩包不含上述大型模型，请从 [Releases](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261227.1) 获取。[SHA-256 文件校验表](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261227.1/SHA256SUMS.txt)
+
+[网页版](https://clpyjf813428-hash.github.io/quyuan-december/)保留轻量化模型，更新了漫游和雪球的碰撞加载、地图底图、移动端布局与离线缓存。图书馆自习记录也有单独的保存改进。模型版本与方块校园 63.5 分别编号。
+
+## 游戏与地图
+
 **[MC 63.5 写实光影整合包（GitHub 直链）](https://github.com/clpyjf813428-hash/quyuan-december/releases/download/campus-20261222.1/quyuan-pcl2-modpack-63.5.zip) · [求生之路 2《闭馆铃》v1.2.2（Steam 工坊）](https://steamcommunity.com/sharedfiles/filedetails/?id=3860857579) · [《闭馆铃》GitHub 离线分卷](https://github.com/clpyjf813428-hash/quyuan-december/releases/tag/campus-20261221.1) · [雪球派对](https://clpyjf813428-hash.github.io/quyuan-december/snow/) · [西操与下载页](https://clpyjf813428-hash.github.io/quyuan-december/play/)**
 
 12 月 22 日更新发布 **MC Java 1.20.1 方块校园 63.5 Blender 写实光影版**（完整保留 63.4 原件；新增自制 labPBR 1.3 写实材质、Continuity 无缝幕墙玻璃、图书馆 1F–5F 连续顶棚光照修复，以及拖入即用的 PCL2 整合包，配置说明见 [workflow/mc635](workflow/mc635/README.md)），同步将《求生之路 2》合作战役《曲园 · 闭馆铃》升级至 **v1.2.2 五章版**（新增「曲师大校徽 · 击退 100」近战武器，[VScript 源码](workflow/bell/cb63_crest_kb.nut) 开源，支持 [Steam 创意工坊五合一单包](https://steamcommunity.com/sharedfiles/filedetails/?id=3860857579) 与 [五分包入口](https://steamcommunity.com/sharedfiles/filedetails/?id=3860439516) 一键订阅）。

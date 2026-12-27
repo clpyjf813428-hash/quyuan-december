@@ -1,6 +1,6 @@
 /* Compact campus shell. Regenerate the file list with workflow/update_shell.py. */
 // BEGIN generated shell
-const REVISION = 'eea056ea7ff7e98a';
+const REVISION = '690f79912bb3bb0b';
 const PRECACHE = [
   "./",
   "assets/arcade-e_recess-sm.webp",
