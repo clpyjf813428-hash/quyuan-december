@@ -44,7 +44,6 @@ export async function makeWorld({three:T,loader:{GLTFLoader}}, config, read, can
   }
   // Load large scene GLBs sequentially to avoid simultaneous peak ArrayBuffer retention on mobile.
   const site=await load('campus')
-  const grove=await load('trees')
   const [player,open,bot]=await mapLimit(['player','player-open','opponent'],2,load)
   const [panorama,normal]=await mapLimit([['sky',false],['normal',true]],2,([id,lin])=>texture(id,lin))
   const {origin:o,radius,near,finish}=config
@@ -126,33 +125,71 @@ export async function makeWorld({three:T,loader:{GLTFLoader}}, config, read, can
   }
   site.scene.updateMatrixWorld(true)
   site.scene.traverse(n=>{n.matrixAutoUpdate=false})
-  // Reuse campus tree positions, measured heights, species and original variations.
-  const groups=new Map()
-  for(const item of near){
-    const [,type,x,,z]=item,d=Math.hypot(x-o.x,z-o.z)
-    const key=type+(d<(lowPower?31:47)?'_mid':'_lod')+(d>72?'_far':'')
-    if(!groups.has(key))groups.set(key,[])
-    groups.get(key).push(item)
-  }
-  const dummy=new T.Object3D()
-  for(const [id,items] of groups){
-    const tree=grove.scene.getObjectByName(id.replace(/_far$/,''))
-    if(!tree)throw Error('缺少树种 '+id)
-    const height=new T.Box3().setFromObject(tree).max.y
-    tree.traverse(n=>{
-      if(!n.isMesh)return
-      const instances=new T.InstancedMesh(n.geometry,n.material,items.length)
-      instances.name=id
-      items.forEach(([,type,x,y,z,h,scale,rot,c],i)=>{
-        const k=h/height
-        dummy.position.set(x,y,z);dummy.rotation.y=rot;dummy.scale.set(k*scale,k,k*scale)
-        dummy.updateMatrix();instances.setMatrixAt(i,dummy.matrix)
-        instances.setColorAt(i,new T.Color(.75+.45*c,.84+.23*c,.79+.38*(1-c)))
+  // The arena and players are interactive even if the optional tree file is unavailable.
+  let released=false, forestJob=null, pendingIdle=0, pendingFrame=0
+  function attachCanopy(grove){
+    const canopy=new T.Group()
+    canopy.name='日月广场 · 树冠'
+    // Reuse campus tree positions, measured heights, species and original variations.
+    const groups=new Map()
+    for(const item of near){
+      const [,type,x,,z]=item,d=Math.hypot(x-o.x,z-o.z)
+      const key=type+(d<(lowPower?31:47)?'_mid':'_lod')+(d>72?'_far':'')
+      if(!groups.has(key))groups.set(key,[])
+      groups.get(key).push(item)
+    }
+    const dummy=new T.Object3D()
+    for(const [id,items] of groups){
+      const tree=grove.scene.getObjectByName(id.replace(/_far$/,''))
+      if(!tree)throw Error('缺少树种 '+id)
+      const height=new T.Box3().setFromObject(tree).max.y
+      tree.traverse(n=>{
+        if(!n.isMesh)return
+        const instances=new T.InstancedMesh(n.geometry,n.material,items.length)
+        instances.name=id
+        items.forEach(([,type,x,y,z,h,scale,rot,c],i)=>{
+          const k=h/height
+          dummy.position.set(x,y,z);dummy.rotation.y=rot;dummy.scale.set(k*scale,k,k*scale)
+          dummy.updateMatrix();instances.setMatrixAt(i,dummy.matrix)
+          instances.setColorAt(i,new T.Color(.75+.45*c,.84+.23*c,.79+.38*(1-c)))
+        })
+        if(id.endsWith('_far'))distant.push(instances)
+        canopy.add(instances)
       })
-      if(id.endsWith('_far'))distant.push(instances)
-      scene.add(instances)
+    }
+    for(const batch of distant) batch.visible=applied!==2
+    scene.add(canopy)
+  }
+  function populate(){
+    if(released || forestJob)return
+    document.body.dataset.grove='loading'
+    forestJob=load('trees').then(grove=>{
+      if(released)return
+      attachCanopy(grove)
+      document.body.dataset.grove='ready'
+    }).catch(()=>{
+      forestJob=null
+      if(!released) document.body.dataset.grove='base'
     })
   }
+  function scheduleGrove(){
+    if(released || forestJob)return
+    const network=navigator.connection
+    if(quality==='smooth'||(quality!=='high'&&(network?.saveData||/^(slow-)?2g$/.test(network?.effectiveType||'')))){
+      document.body.dataset.grove='on-demand'
+      return
+    }
+    if(document.hidden){
+      document.addEventListener('visibilitychange',scheduleGrove,{once:true})
+      return
+    }
+    pendingFrame=requestAnimationFrame(()=>{
+      const begin=()=>{if(document.hidden)scheduleGrove();else if(quality!=='smooth')populate()}
+      if(window.requestIdleCallback)pendingIdle=window.requestIdleCallback(begin,{timeout:1600})
+      else pendingFrame=requestAnimationFrame(begin)
+    })
+  }
+  const dummy=new T.Object3D()
   function inlay(r,w,color,alpha,y){
     const ring=new T.Mesh(new T.RingGeometry(r-w,r,192),new T.MeshBasicMaterial({color,transparent:true,opacity:alpha,depthWrite:false}))
     ring.rotation.x=-Math.PI/2;ring.position.y=y;arena.add(ring)
@@ -184,6 +221,8 @@ export async function makeWorld({three:T,loader:{GLTFLoader}}, config, read, can
   resize()
   function setQuality(q){
     quality=q
+    if(quality==='high')populate()
+    else if(quality==='auto'&&!forestJob)scheduleGrove()
     if(q==='auto'&&!software)autoLevel=0
     resize()
   }
@@ -205,6 +244,10 @@ export async function makeWorld({three:T,loader:{GLTFLoader}}, config, read, can
     for(const t of touched)if(t)t.needsUpdate=true
   }
   function dispose(){
+    released=true
+    cancelAnimationFrame(pendingFrame)
+    if(pendingIdle)window.cancelIdleCallback?.(pendingIdle)
+    document.removeEventListener('visibilitychange',scheduleGrove)
     const geos=new Set(),mats=new Set(),texs=new Set([panorama,normal,...Object.values(maps)])
     scene.traverse(n=>{
       if(n.geometry)geos.add(n.geometry)
@@ -222,5 +265,5 @@ export async function makeWorld({three:T,loader:{GLTFLoader}}, config, read, can
     for(const m of mats)m?.dispose()
     for(const g of geos)g?.dispose()
   }
-  return {renderer,scene,camera,arena,lowPower,software,resize,player,open,bot,setQuality,lower,restoreTextures,dispose}
+  return {renderer,scene,camera,arena,lowPower,software,resize,player,open,bot,setQuality,lower,restoreTextures,dispose,scheduleGrove}
 }

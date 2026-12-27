@@ -116,9 +116,18 @@ Cloudflare Pages 静态镜像构建脚本 `build_cf_latest.py` 直接通过 `git
 # 先执行干跑审计（仅在内存中完成转换与安全扫描，不写盘）
 python -B <mirror-dir>/build_cf_latest.py --repo . --ref HEAD --dry-run
 
-# 生成实际可部署目录与 manifest 校验清单
-python -B <mirror-dir>/build_cf_latest.py --repo . --ref HEAD --out-dir <pages-out-dir> --project-name quyuan-december
+# 新建独立批次，控制台会列出站点目录、清单和压缩包
+python -B <mirror-dir>/build_cf_latest.py --repo . --ref HEAD --project-name quyuan-december
+
+# 如需包含本地修改，使用 --working-tree。除受跟踪文件外，仅接收入口明确引用的小地图底图和碰撞模块。
+# 指定 --out-dir 时必须选择源仓库之外、从未使用的目录名。
+# 默认清单和压缩包均在该目录旁。自定义 --manifest 也须为同级新文件。
+# 仅发布 [PAGES] 所列目录。旧批次与未完成批次的文件不要混用。
 ```
+
+### 漫游与雪球的小地图
+
+两个入口共用 campus/surface-index.mjs。碰撞精查仍按 7 米网格进行，加载时将相邻网格归到 28 米范围，首次靠近才处理有关网格的三角面。小地图底图来自同一场景的 1792×1408 俯视渲染，玩家、方向与路线继续实时绘制。底图不可用时会加载 campus.svg，亦可加 map=live 参数检查旧版实时俯视图。更改建筑布局后重新生成底图，文件名使用 SHA-256 的前 12 位。提交时将该模块、底图和引用它们的入口一同纳入版本。
 
 ### 4.2 通过环境变量部署（严禁硬编码 Token）
 

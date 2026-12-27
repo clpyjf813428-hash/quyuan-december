@@ -72,13 +72,13 @@ function initExtras() {
   const urlSkin = qs.get("skin");
   const validSkinIds = new Set(SKINS.map(s => s.id));
   const validLandmarkIds = new Set(LANDMARKS.map(l => l.id));
-  const savedPassport = new Set();
-  try {
-    const raw = JSON.parse(localStorage.getItem(PASSPORT_KEY) || "[]");
-    if (Array.isArray(raw)) {
-      for (const id of raw) if (validLandmarkIds.has(id)) savedPassport.add(id);
-    }
-  } catch {}
+  function readPassport() {
+    try {
+      const ids=JSON.parse(localStorage.getItem(PASSPORT_KEY) || "[]");
+      return new Set(Array.isArray(ids) ? ids.filter(id=>validLandmarkIds.has(id)) : []);
+    } catch { return null; }
+  }
+  const savedPassport = readPassport() || new Set();
   let savedRallyBest = null;
   try {
     const rawBest = parseFloat(localStorage.getItem(RALLY_BEST_KEY) || "");
@@ -468,7 +468,7 @@ function initExtras() {
     const hud = document.getElementById("exRallyHUD");
     if (!hud) return;
     const show = state.rallyActive && state.driving && walk.active && !state.inStory && !walk.studySit;
-    hud.hidden = !show;
+    if (hud.hidden === show) hud.hidden = !show;
     if (!show) return;
 
     const cp = RALLY_CHECKPOINTS[state.rallyIndex];
@@ -492,7 +492,8 @@ function initExtras() {
     if (targetEl && targetEl.textContent !== cp.name) targetEl.textContent = cp.name;
     const distTxt = `${dist}m`;
     if (distEl && distEl.textContent !== distTxt) distEl.textContent = distTxt;
-    if (arrowEl) arrowEl.style.transform = `rotate(${relDeg.toFixed(1)}deg)`;
+    const rotation = "rotate(" + relDeg.toFixed(1) + "deg)";
+    if (arrowEl && arrowEl.style.transform !== rotation) arrowEl.style.transform = rotation;
 
     const timeTxt = formatRallyTime(now - state.rallyStartAt);
     if (timeEl && timeEl.textContent !== timeTxt) timeEl.textContent = timeTxt;
@@ -653,6 +654,17 @@ function initExtras() {
     } catch {}
   }
 
+  function refreshPassport() {
+    const fresh = readPassport();
+    if (!fresh) return;
+    const reset = fresh.size === 0 && state.passportVisited.size > 0;
+    state.passportVisited = fresh;
+    if (reset) state.passportArmedAt = performance.now() + 1800;
+    syncUI();
+  }
+  window.addEventListener("storage", e=>{ if (!e.key || e.key===PASSPORT_KEY) refreshPassport(); });
+  window.addEventListener("pageshow", refreshPassport);
+  document.addEventListener("visibilitychange",()=>{if (!document.hidden) refreshPassport();});
   function savePassport() {
     try {
       localStorage.setItem(PASSPORT_KEY, JSON.stringify([...state.passportVisited]));
@@ -672,6 +684,10 @@ function initExtras() {
 
   function markLandmarkVisited(lm) {
     if (!lm || state.passportVisited.has(lm.id)) return false;
+    // Re-read pending visits from other tabs before committing the current stamp.
+    const latest = readPassport();
+    if (latest) state.passportVisited = latest;
+    if (state.passportVisited.has(lm.id)) { syncUI(); return false; }
     state.passportVisited.add(lm.id);
     savePassport();
     const count = state.passportVisited.size;
@@ -2082,21 +2098,36 @@ function initExtras() {
     return state.truckLoadPromise;
   }
 
-  function updateTruckHazards(now) {
-    if (!state.truckLoaded || !state.truckHazards.length) return false;
-    if (state.lightMode !== 2 || !state.truckSpawned || !state.truckRoot.visible) {
-      for (let i = 0; i < state.truckHazards.length; i++) {
-        if (state.truckHazards[i].visible) state.truckHazards[i].visible = false;
-      }
-      return false;
-    }
-    // 1.8 Hz amber hazard flash cycle
-    const on = (((now * 0.001) * 1.8) % 1) < 0.52;
-    for (let i = 0; i < state.truckHazards.length; i++) {
-      state.truckHazards[i].visible = on;
-    }
-    return true;
+  // A parked truck only needs a new frame when the lamps change phase.
+  const hazardPeriod = 1000 / 1.8;
+  let hazardTimer = 0;
+  function cancelHazardWake() {
+    if (hazardTimer) clearTimeout(hazardTimer);
+    hazardTimer = 0;
   }
+  function updateTruckHazards(now) {
+    const active = state.truckLoaded && state.truckSpawned && state.truckRoot.visible &&
+      state.lightMode === 2 && state.truckHazards.length > 0 && !document.hidden;
+    if (!active) cancelHazardWake();
+    const phase = now % hazardPeriod;
+    const on = !!active && phase < hazardPeriod * .52;
+    for (const lamp of state.truckHazards) if (lamp.visible !== on) lamp.visible = on;
+    if (active && !hazardTimer) {
+      const wait = (on ? hazardPeriod * .52 : hazardPeriod) - phase;
+      hazardTimer = setTimeout(() => {
+        hazardTimer = 0;
+        if (state.lightMode === 2 && walk.active && !document.hidden && !state.inStory && !walk.studySit) invalidate();
+      }, Math.max(8, Math.ceil(wait) + 2));
+    }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) cancelHazardWake();
+    else if (walk.active && state.lightMode === 2) invalidate();
+  });
+  window.addEventListener("pagehide", cancelHazardWake);
+  window.addEventListener("pageshow", () => {
+    if (walk.active && state.lightMode === 2) invalidate();
+  });
 
   function setTruckLights(modeOrBool, silent = false) {
     const mode = typeof modeOrBool === "number"
@@ -2841,8 +2872,8 @@ function initExtras() {
       return vfxActive;
     }
 
-    // 4-corner amber hazard blinking (returns true ONLY when hazard mode is active & visible)
-    const hazardsActive = updateTruckHazards(now);
+    // Update all four lamps, with a wakeup on the next flash edge.
+    updateTruckHazards(now);
 
     // Throttled campus landmark check-in (works on foot & while driving Dayun truck!)
     checkPassportProximity(state.driving ? state.tx : x, state.driving ? state.tz : z, now);
@@ -2916,10 +2947,9 @@ function initExtras() {
         cam.lookAt(state.camTarget);
       }
 
-      // Keep rendering smoothly while moving/steering/settling/debris flying/hazards blinking/rally running, and sleep when parked idle!
+      // Keep rendering smoothly while moving/steering/settling/debris flying/rally running, and sleep when parked idle!
       return (
         rallyActive ||
-        hazardsActive ||
         vfxActive ||
         camSettling ||
         Math.abs(state.tSpeed) > 0.03 ||
@@ -3006,12 +3036,12 @@ function initExtras() {
       cam.lookAt(state.camTarget);
 
       // Keep smooth animation loop alive while walking, debris tumbling, hazards blinking, or camera settling
-      return hazardsActive || vfxActive || state.smoothSpeed > 0.04 || state.camPos.distanceToSquared(_camDesired) > 1e-4;
+      return vfxActive || state.smoothSpeed > 0.04 || state.camPos.distanceToSquared(_camDesired) > 1e-4;
     }
 
     // 3. First-Person Walk (hide avatar; parked Dayun truck & demolition debris remain visible!)
     state.avatarRoot.visible = false;
-    return hazardsActive || vfxActive;
+    return vfxActive;
   }
 
   // ---- Build Native Frosted-Glass UI Inside #walkUI ----
@@ -3178,8 +3208,41 @@ function initExtras() {
       @media(max-height:500px) and (max-width:599px){
         #exDriveHUD{left:50%;right:auto;transform:translateX(-50%);max-width:calc(100vw - 196px);flex-wrap:wrap}
       }
-    `;
-    document.head.appendChild(style);
+    @media(max-width:400px),(max-height:500px){.ex-rally-word{display:none}}
+/* Reserve separate touch lanes for navigation, driving and the stick. */
+@media(max-width:540px) and (min-height:501px) and (max-height:800px){
+ body.ex-driving #exDriveHUD{left:auto;right:max(12px,env(safe-area-inset-right));bottom:calc(var(--safeBottom) + 8px);transform:none;width:min(246px,calc(100vw - 154px));max-width:none;gap:5px;padding:7px;border-radius:16px}
+ body.ex-driving #exDriveHUD button{min-width:42px;height:36px;padding:0 7px}
+ body.ex-driving #exDemoBadge{display:none!important}
+ body.ex-driving #walkTip{bottom:calc(var(--safeBottom) + 165px);max-width:calc(100vw - 132px)}
+ body.ex-driving #exRallyHUD{top:calc(var(--safeTop) + 172px);left:max(12px,env(safe-area-inset-left));width:min(235px,calc(100vw - 132px));max-width:none;transform:none}
+ body.ex-driving .back-index{top:calc(env(safe-area-inset-top,0px) + 72px);left:max(12px,env(safe-area-inset-left));transform:none}
+ body.ex-driving .back-index a{padding:8px 10px}
+ body.ex-driving #walkUI .walk-map{top:calc(var(--safeTop) + 100px);width:62px;height:62px}
+ body.ex-driving #exRallyHUD .ex-rally-nav>span:first-child{white-space:normal;line-height:1.35}
+}
+@media(max-height:500px){
+ body.ex-driving .back-index{top:calc(env(safe-area-inset-top) + 12px);left:55%;transform:translateX(-50%)}
+ body.ex-driving .back-index a{padding:9px 10px}
+ body.ex-driving #exRallyHUD{top:calc(env(safe-area-inset-top) + 60px);max-width:calc(100vw - 232px);width:max-content;justify-content:center}
+ body.ex-driving #walkTools{top:calc(var(--safeTop) + 53px);gap:4px}
+ body.ex-driving #exDriveHUD{bottom:max(25px,env(safe-area-inset-bottom));left:calc(118px + env(safe-area-inset-left));right:calc(120px + env(safe-area-inset-right));max-width:none;width:fit-content;transform:none;margin-inline:auto;flex-wrap:wrap;gap:4px;justify-content:center}
+ body.ex-driving #walkUI #sprint{left:max(14px,env(safe-area-inset-left));bottom:calc(var(--safeBottom) + 112px);min-width:0;height:36px;padding:0 12px}
+ body.ex-driving #exDriveHUD button{min-width:40px;height:35px}
+}
+@media(max-height:500px) and (max-width:640px){
+ body.ex-driving #exRallyHUD{flex-wrap:wrap;max-width:calc(100vw - 235px);gap:4px 7px}
+ body.ex-driving #exRallyBest{display:none}
+ body.ex-driving #exRallyHUD .ex-rally-nav>span:first-child{white-space:normal}
+ body.ex-driving #exDriveHUD{border-radius:15px}
+}
+@media(max-height:500px) and (max-width:500px){
+ body.ex-driving .back-index{display:none}
+ body.ex-driving #exDriveHUD{left:100px;right:114px}
+ body.ex-driving #exRallyHUD{left:103px;transform:none;max-width:calc(100vw - 222px);border-radius:12px}
+}
+`;
+document.head.appendChild(style);
 
     const tools = document.getElementById("walkTools");
     const walkUI = document.getElementById("walkUI");
@@ -3413,7 +3476,7 @@ function initExtras() {
     rallyHud.setAttribute("aria-label", "曲园环校计时赛实时进度");
     rallyHud.innerHTML = `
       <span class="ex-rally-nav">
-        <span>第 <b class="ex-rally-step" id="exRallyStep">1/${RALLY_CHECKPOINTS.length}</b> 门 · 目标：<b class="ex-rally-target" id="exRallyTarget">${RALLY_CHECKPOINTS[0].name}</b> · <span class="ex-rally-dist" id="exRallyDist">0m</span></span>
+        <span>第 <b class="ex-rally-step" id="exRallyStep">1/${RALLY_CHECKPOINTS.length}</b> 门 · <span class="ex-rally-word">目标：</span><b class="ex-rally-target" id="exRallyTarget">${RALLY_CHECKPOINTS[0].name}</b> · <span class="ex-rally-dist" id="exRallyDist">0m</span></span>
         <span class="ex-rally-arrow" id="exRallyArrow" aria-hidden="true">↑</span>
       </span>
       <span class="ex-rally-clock">
@@ -3456,25 +3519,17 @@ function initExtras() {
     });
   }
 
+  let driveSpeedLabel, driveGearLabel;
   function updateDriveHUD() {
-    const num = document.getElementById("exSpdNum");
-    const gear = document.getElementById("exGear");
-    if (!num || !gear) return;
-    const kmh = Math.round(Math.abs(state.tSpeed) * 3.6);
-    num.textContent = String(kmh);
-    if (state.turbo && state.tSpeed > 2) {
-      gear.textContent = "百吨王";
-      gear.className = "ex-gear turbo";
-    } else if (state.tSpeed > 0.3) {
-      gear.textContent = "D";
-      gear.className = "ex-gear";
-    } else if (state.tSpeed < -0.3) {
-      gear.textContent = "R";
-      gear.className = "ex-gear";
-    } else {
-      gear.textContent = "P";
-      gear.className = "ex-gear";
-    }
+    driveSpeedLabel ??= document.getElementById("exSpdNum");
+    driveGearLabel ??= document.getElementById("exGear");
+    if (!driveSpeedLabel || !driveGearLabel) return;
+    const kmh = String(Math.round(Math.abs(state.tSpeed) * 3.6));
+    const turbo = state.turbo && state.tSpeed > 2;
+    const gear = turbo ? "百吨王" : state.tSpeed > .3 ? "D" : state.tSpeed < -.3 ? "R" : "P";
+    if (driveSpeedLabel.textContent !== kmh) driveSpeedLabel.textContent = kmh;
+    if (driveGearLabel.textContent !== gear) driveGearLabel.textContent = gear;
+    if (driveGearLabel.classList.contains("turbo") !== turbo) driveGearLabel.classList.toggle("turbo", turbo);
   }
 
   function syncUI() {
@@ -3786,6 +3841,7 @@ function initExtras() {
       lightsOn: state.lightsOn,
       lightMode: state.lightMode,
       hazardsOn: state.lightMode === 2,
+      hazardLit: state.truckHazards.some(lamp => lamp.visible),
       demoComboCount: state.demoComboCount,
       snapOpen: state.snapOpen,
       demolishedCount: state.demolishedZones.length,

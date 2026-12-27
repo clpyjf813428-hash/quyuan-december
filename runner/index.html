@@ -77,6 +77,18 @@ dialog#scoreSheet::backdrop{background:#040c10cc}.S{gap:10px;padding:12px 18px;b
 .e{margin:12px 0;padding:10px 13px;border-radius:11px;font-size:12.5px}.U{gap:10px;flex-wrap:wrap}
 @media(max-width:780px){.m{display:none}.u{grid-template-columns:1fr auto;row-gap:6px}.M{grid-column:1/-1;justify-content:flex-start}.V{aspect-ratio:4/3;min-height:244px;max-height:54svh}.I{grid-template-columns:1fr}.Z{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:520px){.H{padding:8px 10px;gap:6px}.N a,.s{padding:5px 8px;font-size:11.5px}main{padding:8px 8px 16px}.W{padding:9px;border-radius:16px}.J{grid-template-columns:1fr}.Y{gap:4px}.j span{font-size:10px}.P{min-height:54px;font-size:14.5px}.P small{display:none}}
+.W,.I,.Y,.v,.j,.G,.l,.J,.C,.Q,.V,.X,.O,.Z{min-width:0}
+.I{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.Y{grid-template-columns:repeat(5,minmax(0,1fr))}
+.j span,.j small,.l{white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+@media(max-width:780px){.I{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){
+ .Y{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .j{padding:5px 3px}
+ .G .l{max-width:100%}
+ .V:has(#oS:not([hidden])){min-height:min(440px,75svh);max-height:none;aspect-ratio:auto}
+ .X{max-height:100%;overflow-y:auto}
+}
 </style>
 </head>
 <body>

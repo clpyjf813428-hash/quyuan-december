@@ -124,4 +124,77 @@ document.addEventListener('keydown',e=>{
 })
 
 syncPanel()
-if('serviceWorker' in navigator && location.protocol==='https:')window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})},{once:true})
+const syncOffline=()=>{const el=$('#offlineNotice');if(el)el.hidden=navigator.onLine}
+window.addEventListener('online',syncOffline)
+window.addEventListener('offline',syncOffline)
+syncOffline()
+const offlineState=$('#offlineState')
+const explainOffline=text=>{if(offlineState)offlineState.textContent=text}
+if ('serviceWorker' in navigator && window.isSecureContext && /^https?:$/.test(location.protocol)) {
+  function shellStatus(){
+    const worker=navigator.serviceWorker.controller
+    if(!worker)return
+    const channel=new MessageChannel()
+    const timeout=setTimeout(()=>{ channel.port1.close();explainOffline('请保持联网并刷新页面，完成离线资源更新。') },5000)
+    channel.port1.onmessage=e=>{
+      clearTimeout(timeout);channel.port1.close()
+      explainOffline(e.data?.ready?'已就绪。断网后仍可打开首页、校园地图和图书馆自习室。':'离线资源尚未备齐，请联网后刷新页面。')
+    }
+    worker.postMessage({type:'SHELL_STATUS'},[channel.port2])
+  }
+  navigator.serviceWorker.addEventListener('controllerchange',shellStatus)
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+      .then(reg=>{
+        const installing=reg.installing
+        if(installing)installing.addEventListener('statechange',()=>{
+          if(installing.state==='redundant'&&!navigator.serviceWorker.controller)explainOffline('缓存未完成，请联网后重试。')
+        })
+        return navigator.serviceWorker.ready
+      }).then(shellStatus)
+      .catch(()=>explainOffline('离线资源未能准备好，联网时仍可使用。'))
+  },{once:true})
+  if(navigator.serviceWorker.controller)shellStatus()
+} else explainOffline('当前浏览器环境不支持离线缓存，请保持网络连接。')
+
+/* Portal category controls */
+function connectTabs(root, items, count) {
+  const tabs = [...root.querySelectorAll('[data-cat]')];
+  const allowed = new Set(tabs.map(el=>el.dataset.cat));
+  const selected = ()=>new URL(location.href).searchParams.get('category');
+  function show(selection, update=false) {
+    const cat = allowed.has(selection) ? selection : 'all';
+    let total=0;
+    for (const card of items) {
+      const visible=cat==='all'||card.dataset.cats.split(',').includes(cat);
+      card.hidden=!visible;
+      card.classList.toggle('hide',!visible);
+      if (visible) total++;
+    }
+    for(const tab of tabs) {
+      const on=tab.dataset.cat===cat;
+      tab.classList.toggle('active',on);
+      tab.setAttribute('aria-selected',String(on));
+      tab.tabIndex=on?0:-1;
+    }
+    if(count)count.textContent='显示 '+total+' / '+items.length+' 项';
+    if(update){
+      try{
+        const url=new URL(location.href);
+        if (cat==='all')url.searchParams.delete('category');else url.searchParams.set('category',cat);
+        history.replaceState(history.state,'',url);
+      }catch{}
+    }
+  }
+  tabs.forEach((tab,i)=>{
+    tab.addEventListener('click',()=>show(tab.dataset.cat,true));
+    tab.addEventListener('keydown',e=>{
+      const n=tabs.length, pos={ArrowRight:(i+1)%n,ArrowLeft:(i+n-1)%n,Home:0,End:n-1}[e.key];
+      if(pos===undefined)return;
+      e.preventDefault();tabs[pos].focus();show(tabs[pos].dataset.cat,true);
+    });
+  });
+  window.addEventListener('popstate',()=>show(selected()));
+  show(selected());
+}
+connectTabs($('.zm-tabs'),$$('#siteCatalog [data-cats]'),$('#modeCount'))

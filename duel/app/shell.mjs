@@ -363,7 +363,7 @@ export async function launch(mod,data,read,hooks={}){
   if(stopped||contextLost)return {stop}
   // Prime the view in both directions while the loader is still visible.
   const view=camera.quaternion.clone()
-  for(let i=1;i<=3;i++){
+  for(let i=1;i<=(world.software?0:world.lowPower?1:3);i++){
     camera.quaternion.copy(view)
     camera.rotateY(Math.PI*i/2)
     renderer.render(scene,camera)
@@ -387,7 +387,7 @@ export async function launch(mod,data,read,hooks={}){
       settleId=0
       if(stopped||contextLost){resolve();return}
       renderer.render(scene,camera)
-      if(++passes<4)settleId=requestAnimationFrame(settle)
+      if(++passes<(world.lowPower?2:4))settleId=requestAnimationFrame(settle)
       else resolve()
     }
     settleId=requestAnimationFrame(settle)
@@ -396,6 +396,7 @@ export async function launch(mod,data,read,hooks={}){
   delete document.body.dataset.prime
   ready=true
   $('loading').hidden=true
+  world.scheduleGrove()
   function disposeAll(){
     if(disposed)return
     disposed=true

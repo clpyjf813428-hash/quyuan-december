@@ -904,7 +904,10 @@ const paths=new Map(Object.entries({"fine/arcade.bin": "fine/v385/arcade.bin", "
 .webgl-lost-actions{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
 #webglReload{background:#ffda91;color:#142c33;padding:10px 22px;border-radius:12px;font-size:14px;font-weight:700}
 #webglReload:hover{background:#ffe8b8}
-</style></head>
+</style><link rel="modulepreload" href="./snow-game-6afc7665b9be.js?v=1226q2">
+<link rel="modulepreload" href="./surface-index.mjs?v=1">
+<link rel="preload" id="overviewTexture" as="image" href="./assets/overview-88cf069b7bad.webp">
+</head>
 
 <body>
 
@@ -1324,7 +1327,7 @@ const paths=new Map(Object.entries({"fine/arcade.bin": "fine/v385/arcade.bin", "
 
     if (!window.DecompressionStream) loadFailed('当前浏览器版本较旧（苹果设备需 iOS / Safari 16.4 及以上），请升级系统或换用新版浏览器。');
 
-    else import('./snow-game-6afc7665b9be.js').catch(e => {
+    else import('./snow-game-6afc7665b9be.js?v=1226q2').catch(e => {
 
       console.error(e);
 

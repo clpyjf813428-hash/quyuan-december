@@ -201,11 +201,15 @@ h1,h2,h3,p{margin:0}
   const inp = $('searchInput'), clr = $('btnClearSearch'), zLab = $('zoomLabel'), card = $('infoCard');
 
   const visited = new Set();
-  try {
-    const raw = JSON.parse(localStorage.getItem(PKEY) || '[]');
-    if (Array.isArray(raw)) raw.forEach(id => { if (LANDMARKS.some(l => l.id === id)) visited.add(id); });
-  } catch {}
-  $('passProgress').textContent = `已探索 ${visited.size} / ${LANDMARKS.length}`;
+  function readVisits() {
+    try {
+      const data = JSON.parse(localStorage.getItem(PKEY) || '[]');
+      visited.clear();
+      if (Array.isArray(data)) for (const lm of LANDMARKS) if (data.includes(lm.id)) visited.add(lm.id);
+    } catch { /* Keep the last readable state if storage becomes unavailable. */ }
+    $('passProgress').textContent = '已探索 ' + visited.size + ' / ' + LANDMARKS.length;
+  }
+  readVisits();
 
   const toPct = (x, y) => [(x - VB[0]) / VB[2], (y - VB[1]) / VB[3]];
   const pinEls = new Map(), ptrs = new Map();
@@ -326,6 +330,17 @@ h1,h2,h3,p{margin:0}
   });
   window.addEventListener('resize', () => apply(false));
 
+  function syncVisits() {
+    readVisits();
+    for (const [id,b] of pinEls) b.classList.toggle('visited',visited.has(id));
+    for (const b of list.querySelectorAll('.lm-item')) b.classList.toggle('visited',visited.has(b.dataset.id));
+    const st=$('infoStatus'), seen=visited.has(activeId);
+    st.classList.toggle('ok',seen);
+    st.textContent=seen?'已在 3D 打卡':'地标 #'+(LANDMARKS.findIndex(l=>l.id===activeId)+1);
+  }
+  window.addEventListener('storage',e=>{ if (!e.key || e.key===PKEY) syncVisits(); });
+  window.addEventListener('pageshow',syncVisits);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncVisits();});
   renderPins();
   const qp = new URLSearchParams(location.search).get('place'), hid = (location.hash || '').replace(/^#/, '');
   renderList();

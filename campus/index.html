@@ -546,7 +546,7 @@ footer a:hover{text-decoration:underline}
 
   #walkUI #walkAuto{font-size:14px;padding:0 13px}
 
-  #walkTip{white-space:normal;text-align:center;width:max-content;bottom:calc(var(--safeBottom) + 148px)}
+  #walkTip{white-space:normal;text-align:center;width:max-content;bottom:calc(var(--safeBottom) + 202px);pointer-events:none}
 
 }
 
@@ -564,7 +564,7 @@ footer a:hover{text-decoration:underline}
 
   #walkUI #walkPad{bottom:30px;left:16px;width:88px;height:88px}
 
-  #walkTip{bottom:32px;font-size:13px;max-width:175px}
+  #walkTip{bottom:calc(var(--safeBottom) + 202px);font-size:13px;max-width:235px}
 
   #loading .model-note{display:none}
 
@@ -642,6 +642,12 @@ footer a:hover{text-decoration:underline}
 
 }
 
+@media(max-width:740px) and (min-height:421px){
+  #walkUI #walkTip{left:calc(50% - 26px);max-width:calc(100% - 104px);padding:9px 14px;line-height:1.45}
+}
+@media(max-width:740px) and (min-height:421px) and (max-height:740px){
+  #walkUI #walkTip{left:calc(50% - 55px);max-width:calc(100% - 146px);font-size:13px}
+}
 @media(max-height:420px){
 
   #walkUI #walkTip{display:none}
@@ -742,7 +748,10 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 #reader .roomrow{margin-top:8px}#reader .roomrow button{padding:8px 6px}
 #reader #roomUse {bottom:calc(28% + env(safe-area-inset-bottom))}}
 @media(max-height:500px){body.reading #reader #desk{width:308px;right:8px;left:auto;bottom:9px;transform:none}}
-</style></head>
+</style><link rel="modulepreload" href="./walk-7727ab04059a.js?edition=7727ab04059a&amp;ex=6">
+<link rel="modulepreload" href="./surface-index.mjs?v=1">
+<link rel="preload" id="overviewTexture" as="image" href="./assets/overview-88cf069b7bad.webp">
+</head>
 
 <body>
 
@@ -1134,7 +1143,7 @@ body.instudy #walkMap,body.instudy #sprint,body.instudy .walk-keys,body.instudy 
 
     else if (!window.DecompressionStream) loadFailed('当前浏览器版本较旧（苹果设备需 iOS / Safari 16.4 及以上），请升级系统或换用新版浏览器，也可先查看校园平面图。');
 
-    else import('./walk-7727ab04059a.js?edition=7727ab04059a&ex=4').catch(e => {
+    else import('./walk-7727ab04059a.js?edition=7727ab04059a&ex=6').catch(e => {
 
       console.error(e);
 

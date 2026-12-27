@@ -167,7 +167,7 @@ dialog#cardSheet::backdrop{background:rgba(4,12,16,.76);-webkit-backdrop-filter:
     </div>
 
     <div class="goal-box">
-      <label for="goalInput"><span>今日自习目标</span><span>自动保存在本机</span></label>
+      <label for="goalInput"><span>今日自习目标</span><span id="storageInfo" aria-live="polite">自动保存在本机</span></label>
       <input id="goalInput" type="text" maxlength="42" placeholder="如：刷完一套专业课真题 / 背完 100 个单词">
     </div>
 
@@ -243,42 +243,97 @@ dialog#cardSheet::backdrop{background:rgba(4,12,16,.76);-webkit-backdrop-filter:
   const SS = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif';
   const $ = id => document.getElementById(id), on = (el, ev, fn) => el.addEventListener(ev, fn), pad2 = n => String(n).padStart(2, '0');
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  const ydayKey = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dayKey(d); };
   let tid = 0;
   const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tid); tid = setTimeout(() => t.classList.remove('show'), 2500); };
 
-  const stats = (() => {
-    const today = dayKey(), def = { date: today, todayMinutes: 0, totalSessions: 0, streak: 0, lastStudyDate: '', goal: '拿下专业课重点 · 稳步前行', bgIdx: 0 };
-    try {
-      const o = JSON.parse(localStorage.getItem(STORE) || 'null');
-      if (!o || typeof o !== 'object') return def;
-      const m = Object.assign(def, o);
-      if (m.date !== today) { m.date = today; m.todayMinutes = 0; if (m.lastStudyDate && m.lastStudyDate !== ydayKey() && m.lastStudyDate !== today) m.streak = 0; }
-      return m;
-    } catch (_) { return def; }
-  })();
-  const saveStats = () => { try { localStorage.setItem(STORE, JSON.stringify(stats)); } catch (_) {} };
-  const renderStats = () => { $('statMinutes').textContent = stats.todayMinutes; $('statSessions').textContent = stats.totalSessions; $('statStreak').textContent = stats.streak; };
-  function record(mins, addS) {
-    const today = dayKey();
-    if (stats.date !== today) { stats.date = today; stats.todayMinutes = 0; }
-    if (mins > 0) { stats.todayMinutes += mins; if (stats.lastStudyDate !== today) { stats.streak = stats.lastStudyDate === ydayKey() ? stats.streak + 1 : 1; stats.lastStudyDate = today; } }
-    if (addS) stats.totalSessions += 1;
-    saveStats(); renderStats();
+  // Existing totals are a read-only baseline. Each timer owns its own row.
+  // Updating a preference or another tab can never write a stale aggregate.
+  const PREFIX = 'quyuan_study_v2:', ROW = PREFIX + 'session:', pending = new Map();
+  const defaults = { goal:'拿下专业课重点 · 稳步前行', bgIdx:0 };
+  const stats = {...defaults};
+  const count = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
+  function fetchLocal(key) {
+    try { return pending.has(key) ? pending.get(key) : JSON.parse(localStorage.getItem(key) || 'null'); }
+    catch { return null; }
   }
+  function storeLocal(key, value) {
+    pending.set(key, value);
+    try { localStorage.setItem(key, JSON.stringify(value)); pending.delete(key); }
+    catch { toast('本机存储不可用，本次更改暂留在当前页面'); }
+    $('storageInfo').textContent = pending.size ? '部分更改仅保留在本页' : '自动保存在本机';
+  }
+  function restorePreferences() {
+    const old = fetchLocal(STORE) || {};
+    const goal = fetchLocal(PREFIX+'goal') ?? old.goal;
+    stats.goal = typeof goal === 'string' ? goal.slice(0,42) : defaults.goal;
+    const bg = fetchLocal(PREFIX+'bg') ?? old.bgIdx;
+    stats.bgIdx = Number.isInteger(bg) && bg >= 0 && bg < BGS.length ? bg : 0;
+  }
+  const records = new Map();
+  function rescan() {
+    try {
+      const keys = Object.keys(localStorage).filter(k=>k.startsWith(ROW));
+      records.clear();
+      for (const k of keys) records.set(k, fetchLocal(k));
+    } catch {}
+    for (const [k,v] of pending) if (k.startsWith(ROW)) records.set(k,v);
+  }
+  function renderStats() {
+    const legacy = fetchLocal(STORE) || {}, today = dayKey(), active = new Set();
+    let minutes = legacy.date === today ? count(legacy.todayMinutes) : 0;
+    let sessions = count(legacy.totalSessions);
+    for (const r of records.values()) {
+      if (!r || typeof r.days !== 'object' || !r.days) continue;
+      if (r.done === true) sessions++;
+      minutes += count(r.days[today]);
+      for (const d of Object.keys(r.days)) if (count(r.days[d])) active.add(d);
+    }
+    if (minutes) active.add(today);
+    const cursor = new Date(); cursor.setHours(12,0,0,0);
+    if (!active.has(today) && legacy.lastStudyDate !== today) cursor.setDate(cursor.getDate()-1);
+    let streak = 0;
+    for (;;) {
+      const day = dayKey(cursor);
+      if (day === legacy.lastStudyDate) { streak += Math.max(1,count(legacy.streak)); break; }
+      if (!active.has(day)) break;
+      streak++; cursor.setDate(cursor.getDate()-1);
+    }
+    Object.assign(stats,{date:today,todayMinutes:minutes,totalSessions:sessions,streak});
+    $('statMinutes').textContent = minutes;
+    $('statSessions').textContent = sessions;
+    $('statStreak').textContent = streak;
+  }
+  let row = null;
+  function record(mins, done, endMs = Date.now()) {
+    if (!row) row = {id: ROW+(globalThis.crypto?.randomUUID?.() || (Date.now()+'-'+Math.random().toString(36).slice(2))),days:{},done:false};
+    if (row.done) return;
+    // Minutes belong to the day they ended on, even after background throttling.
+    while (mins > 0) {
+      const last = new Date(endMs-1), key = dayKey(last);
+      last.setHours(0,0,0,0);
+      const amount = Math.min(mins,Math.max(1,Math.ceil((endMs-last.getTime())/60000)));
+      row.days[key] = (row.days[key]||0)+amount;
+      endMs -= amount*60000; mins -= amount;
+    }
+    row.done = done;
+    records.set(row.id,row);
+    storeLocal(row.id,row);
+    renderStats();
+  }
+  restorePreferences(); rescan(); renderStats();
   $('goalInput').value = stats.goal || '';
-  const updClock = () => { const d = new Date(); $('liveClock').textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+  const updClock = () => { const d = new Date(); if (stats.date !== dayKey(d)) renderStats(); $('liveClock').textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
   updClock(); setInterval(updClock, 15000);
 
   let activeBg = Math.max(0, Math.min(BGS.length - 1, Number(stats.bgIdx) || 0));
   const bgImgs = Array.from($('backdropLayer').querySelectorAll('img'));
-  function setBg(i) {
-    activeBg = i; stats.bgIdx = i; saveStats();
+  function setBg(i, persist = true) {
+    activeBg = i; stats.bgIdx = i; if (persist) storeLocal(PREFIX+'bg',i);
     bgImgs.forEach((im, k) => im.classList.toggle('active', k === i));
     $('bgNameLabel').textContent = BGS[i][0];
     document.querySelectorAll('.scene-card').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.bgIdx) === i ? 'true' : 'false'));
   }
-  setBg(activeBg);
+  setBg(activeBg, false);
   document.querySelectorAll('.scene-card').forEach(b => on(b, 'click', () => setBg(Number(b.dataset.bgIdx))));
 
   // --- 4-Channel Procedural Web Audio Mixer ---
@@ -379,53 +434,86 @@ dialog#cardSheet::backdrop{background:rgba(4,12,16,.76);-webkit-backdrop-filter:
 
   // --- Timer ---
   const ringEl = $('ringProgress'); ringEl.style.strokeDasharray = String(RING_C);
-  let mKey = 'pomo25', run = false, rem = 1500, el = 0, unbank = 0, lastTs = 0, tInt = 0;
+  let mKey = 'pomo25', run = false, settled = false, rem = 1500, el = 0, unbank = 0, lastTs = 0, tInt = 0;
   const fmt = s => { const n = Math.max(0, Math.floor(s)), h = Math.floor(n / 3600), m = Math.floor((n % 3600) / 60), r = n % 60; return h ? `${pad2(h)}:${pad2(m)}:${pad2(r)}` : `${pad2(m)}:${pad2(r)}`; };
   function updTimer() {
     const [lbl, secs, up, foc] = MODES[mKey];
     $('timerReadout').textContent = fmt(up ? el : rem);
     const ratio = up ? (el % 3600) / 3600 : (secs ? 1 - rem / secs : 0);
     ringEl.style.strokeDashoffset = String(RING_C * (1 - Math.max(0, Math.min(1, ratio))));
-    $('timerStatus').textContent = run ? (foc ? '专注中 · 保持心流' : '短暂休整 · 放松远眺') : (el ? '已暂停' : `准备开始 · ${lbl}`);
-    $('btnStartPause').textContent = run ? '暂停' : (el ? '继续专注' : '开始专注');
+    $('timerStatus').textContent = settled ? (foc ? '本场已完成' : '休息结束') : run ? (foc ? '专注中 · 保持心流' : '短暂休整 · 放松远眺') : (el ? '已暂停' : `准备开始 · ${lbl}`);
+    $('btnStartPause').textContent = settled ? (foc ? '开始下一场' : '再休息一会') : run ? '暂停' : (el ? '继续' : (foc ? '开始专注' : '开始休息'));
+    $('btnBankSession').disabled = settled || !foc;
+    $('btnBankSession').textContent = settled && foc ? '本场已记录' : '记入战绩';
     $('timerSub').textContent = stats.goal ? `目标：${stats.goal.slice(0, 18)}` : '曲阜师大 · 日照图书馆';
   }
-  const bank = addS => { const m = Math.floor(unbank / 60); if (m > 0) { unbank -= m * 60; record(m, addS); } else if (addS) record(0, true); };
+  const bank = (done, timestamp) => {
+    const m = Math.floor((unbank + (done ? 30 : 0)) / 60);
+    if (m || done) record(m,done,timestamp - (done ? 0 : unbank % 60 * 1000));
+    unbank = done ? 0 : unbank - m*60;
+  };
   const stopLoop = () => { run = false; clearInterval(tInt); tInt = 0; };
+  function resetTimer() {
+    stopLoop(); row = null; settled = false;
+    rem = MODES[mKey][1]; el = 0; unbank = 0; updTimer();
+  }
+  function settle() {
+    if (settled) return;
+    const [label,,,focus] = MODES[mKey];
+    settled = true; stopLoop();
+    if (focus) {
+      bank(true,lastTs);
+      toast(pending.size ? '本场已结束，记录暂留在本页' : '本场完成，今日已专注 '+stats.todayMinutes+' 分钟');
+    } else toast('休息结束，继续下一段专注吧');
+    updTimer(); chime();
+  }
   function stepTimer() {
     if (!run) return;
-    const d = Math.max(0, Math.floor((Date.now() - lastTs) / 1000)); if (!d) return;
-    lastTs += d * 1000; const [lbl, , up, foc] = MODES[mKey];
-    if (up) { el += d; if (foc) { unbank += d; if (unbank >= 60) bank(false); } updTimer(); return; }
-    const s = Math.min(d, rem); rem -= s; el += s; if (foc) { unbank += s; if (unbank >= 60) bank(false); }
-    if (rem <= 0) {
-      stopLoop();
-      if (foc) { if (unbank >= 30) { unbank = 0; record(1, true); } else record(0, true); toast(`太棒了！完成 1 场「${lbl}」`); }
-      else toast('休息结束，继续下一段专注吧');
-      chime();
-    }
+    const [, , up, focus] = MODES[mKey];
+    const delta = Math.max(0, Math.floor((Date.now()-lastTs)/1000));
+    const seconds = up ? delta : Math.min(delta,rem);
+    if (!seconds) return;
+    lastTs += seconds*1000; el += seconds;
+    if (!up) rem -= seconds;
+    if (focus) unbank += seconds;
+    if (!up && rem === 0) { settle(); return; }
+    if (unbank >= 60) bank(false,lastTs);
     updTimer();
   }
   on($('btnStartPause'), 'click', () => {
     if (run) { stepTimer(); stopLoop(); updTimer(); return; }
-    const [, secs, up] = MODES[mKey]; if (!up && rem <= 0) { rem = secs; el = 0; unbank = 0; }
-    run = true; lastTs = Date.now(); tInt = setInterval(stepTimer, 250); updTimer();
+    if (settled) resetTimer();
+    run = true; lastTs = Date.now(); tInt = setInterval(stepTimer,250); updTimer();
   });
-  on($('btnResetTimer'), 'click', () => { if (run) { stepTimer(); stopLoop(); } rem = MODES[mKey][1]; el = 0; unbank = 0; updTimer(); toast('计时器已重置'); });
-  on($('btnBankSession'), 'click', () => {
-    if (run) stepTimer(); const [, secs, , foc] = MODES[mKey];
-    if (!foc) { toast('休息时段不计入专注分钟'); return; }
-    if (el < 30) { toast('专注满 30 秒即可手动记入一场战绩'); return; }
-    const extra = Math.floor((unbank + 30) / 60); unbank = 0; record(extra, true);
-    stopLoop(); rem = secs; el = 0; updTimer(); chime(); toast(`已记录本场专注，今日累计 ${stats.todayMinutes} 分钟`);
+  on($('btnResetTimer'),'click',()=>{stepTimer();resetTimer();toast('计时器已重置');});
+  on($('btnBankSession'),'click',()=>{
+    stepTimer();
+    if (settled || !MODES[mKey][3]) return;
+    if (el<30) {toast('专注满 30 秒即可手动记入一场战绩');return;}
+    settle();
   });
   document.querySelectorAll('.mode-tab').forEach(b => on(b, 'click', () => {
-    if (run) { stepTimer(); stopLoop(); } if (unbank >= 60) bank(false);
-    mKey = b.dataset.mode; rem = MODES[mKey][1]; el = 0; unbank = 0;
+    if (mKey === b.dataset.mode) return;
+    stepTimer(); mKey=b.dataset.mode; resetTimer();
     document.querySelectorAll('.mode-tab').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
     updTimer();
   }));
-  on($('goalInput'), 'input', e => { stats.goal = e.target.value.trim(); saveStats(); updTimer(); });
+  on($('goalInput'), 'input', e => { stats.goal = e.target.value.trim(); storeLocal(PREFIX+'goal',stats.goal); updTimer(); });
+  function refreshLocal() {
+    rescan(); renderStats(); restorePreferences();
+    if (document.activeElement !== $('goalInput')) $('goalInput').value = stats.goal;
+    if (activeBg !== stats.bgIdx) setBg(stats.bgIdx,false);
+    updTimer();
+  }
+  on(window,'storage',e=>{
+    if (e.key?.startsWith(ROW)) {
+      if (e.newValue === null) records.delete(e.key);
+      else records.set(e.key,fetchLocal(e.key));
+      renderStats();
+    } else if (!e.key || e.key===STORE || e.key.startsWith(PREFIX)) refreshLocal();
+  });
+  on(window,'pageshow',refreshLocal);
+  on(document,'visibilitychange',()=>{ if (!document.hidden) refreshLocal(); });
   const setZen = v => document.body.classList.toggle('zen', v);
   on($('btnZenToggle'), 'click', () => setZen(true)); on($('btnZenExit'), 'click', () => setZen(false));
   on(window, 'keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('zen')) setZen(false); });

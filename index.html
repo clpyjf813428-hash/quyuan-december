@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f8f6ef">
+<meta name="theme-color" content="#0b2026">
 <meta name="description" content="芝麻冰的曲阜师范大学日照校区。曲园交锋 · 像素格斗、校园漫游、雪球派对、第三人称漫步、开大运、方块校园和日月广场 3D 对决。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="曲园十二月 · 芝麻冰">
@@ -16,9 +16,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="曲园十二月">
 <link rel="preload" href="assets/quyuan.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="studio.css?v=1224arc1">
+<link rel="stylesheet" href="studio.css?v=1226q2">
 <script src="places.js" defer></script>
-<script src="studio.js?v=1224arc1" defer></script>
+<script src="studio.js?v=1226q2" defer></script>
 </head>
 <body id="home">
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -49,63 +49,62 @@
 </defs></svg>
 <a href="#modes" class="skip">跳到玩法</a>
 <div class="page">
- <header>
+<div class="zm"><a class="imprint" href="./" aria-label="芝麻冰 · 当前站点首页"><svg aria-hidden="true" width="34" height="34" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#a13526"/><g stroke="#fffdf8" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m7 14 15-8 15 8v16l-15 8-15-8Zm0 0 15 8 15-8M22 22v16m-7.5-20L29 10M7 23l8 4v-9m14 8 8-4"/><path d="M29 26v8"/></g></svg><span>芝麻冰</span><i>ZHIMABING</i></a><nav aria-label="切换站点"><a href="./" aria-current="page">曲园十二月</a><a href="https://zhimabing-labs.pages.dev/">创意实验室 <span aria-hidden="true">↗</span></a></nav></div>
+<header>
   <div class="brand">
    <h1>曲园十二月</h1><span class="seal" aria-hidden="true">日照</span>
   </div>
   <nav aria-label="校园与下载">
    <a href="#guide"><svg aria-hidden="true"><use href="#map"/></svg><span>校园导览</span></a>
-   <a href="#gallery"><svg aria-hidden="true"><use href="#album"/></svg><span>建筑图集</span></a>
+   <a href="campus/map.html"><svg aria-hidden="true"><use href="#compass"/></svg><span>校园地图</span></a>
    <a href="#help"><svg aria-hidden="true"><use href="#helpIcon"/></svg><span>玩法说明</span></a>
    <a class="download" href="play/" title="MC 63.5 整合包、求生之路 2 闭馆铃与离线包下载"><svg aria-hidden="true"><use href="#downloadIcon"/></svg><span>下载</span></a>
   </nav>
  </header>
  <main id="modes">
+<div id="offlineNotice" hidden role="status">当前离线　<a href="campus/map.html">校园地图</a><a href="study/">图书馆自习室</a><span>三维漫游需联网</span></div>
   <div class="modes">
-   <a id="arcadePlay" class="mode arcade" href="arcade/" aria-label="曲园交锋 · 像素格斗，进入日月广场">
-    <img class="match" src="assets/plaza-pixel.png" width="640" height="360" fetchpriority="high" alt="两名像素角色在日月广场的我爱曲园地标前对战">
-    <div class="banner">
-     <h2>曲园<b>交锋</b></h2>
-     <span class="genre">像素格斗</span>
-     <span class="play">立即开战<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1h2v1h2v1h2v1h2v2h2v2H9v2H7v1H5v1H3v1H1z"/></svg></span>
-    </div>
-   </a>
-   <a id="fineExplore" class="mode roam" href="campus/?v=7727ab04059a&amp;fine=1&amp;quality=high&amp;spot=4&amp;time=1">
-    <img class="view" fetchpriority="high" width="1900" height="1042" src="assets/central-c_plaza.webp" srcset="assets/central-c_plaza-sm.webp 850w, assets/central-c_plaza.webp 1900w" sizes="(max-width:680px) 50vw, 38vw" alt="">
-    <div class="label"><h2>校园漫游</h2><span>出发<svg aria-hidden="true"><use href="#arrow"/></svg></span></div>
-   </a>
-   <a class="mode party" href="snow/auto.html">
-    <img class="view" fetchpriority="high" src="assets/central-c_blue-sm.webp" width="850" height="450" alt="">
+<a id="fineExplore" class="mode roam" href="campus/?v=7727ab04059a&amp;fine=1&amp;quality=high&amp;spot=4&amp;time=1">
+<img class="view" fetchpriority="high" width="1900" height="1042" src="assets/central-c_plaza.webp" srcset="assets/central-c_plaza-sm.webp 850w, assets/central-c_plaza.webp 1900w" sizes="(max-width:740px) 92vw, (max-width:1340px) 62vw, 800px" alt="">
+ <span class="location"><svg class="" aria-hidden="true"><use href="#loc"/></svg>曲阜师范大学 · 日照校区</span>
+ <div class="headline"><div><small>日月广场　/　C 楼</small><h2>校园漫游</h2></div><span class="action">开始漫游 <svg class="" aria-hidden="true"><use href="#arrow"/></svg></span></div>
+</a>
+<a id="arcadePlay" class="mode arcade" href="arcade/" aria-label="曲园交锋 · 像素格斗，进入日月广场">
+<img class="match" src="assets/plaza-pixel.png" width="640" height="360" decoding="async" alt="两名像素角色在日月广场的我爱曲园地标前对战">
+ <div class="headline"><div><small>像素格斗</small><h2>曲园交锋</h2></div><svg class="side-arrow" aria-hidden="true"><use href="#arrow"/></svg></div>
+</a>
+<a class="mode party" href="snow/auto.html">
+    <img class="view" decoding="async" src="assets/central-c_blue-sm.webp" width="850" height="450" alt="">
     <div class="flurry"></div>
     <img class="mascot" src="assets/volley.webp" width="1120" height="1120" alt="">
     <img class="snowball" src="assets/snowball.webp" width="1200" height="600" alt="">
-    <div class="label"><h2>雪球派对</h2><span>开始连发<svg aria-hidden="true"><use href="#arrow"/></svg></span></div>
-   </a>
-  </div>
-  <nav class="rail" aria-label="更多玩法">
-   <a id="third" href="campus/?v=7727ab04059a&amp;tp=1"><svg aria-hidden="true"><use href="#skin"/></svg><span>第三人称</span></a>
-   <a id="truckRun" href="campus/?v=7727ab04059a&amp;tp=1&amp;truck=1"><svg aria-hidden="true"><use href="#truck"/></svg><span>开大运</span></a>
-   <a id="single" href="snow/"><svg aria-hidden="true"><use href="#flake"/></svg><span>雪球单发</span></a>
-   <a id="blockPlay" href="campus/?blocks=1"><svg aria-hidden="true"><use href="#cube"/></svg><span>方块校园</span></a>
-   <a id="story" href="campus/?story=1"><svg aria-hidden="true"><use href="#bellIcon"/></svg><span>最后一次下课</span></a>
-   <a id="duelPlay" href="duel/"><svg aria-hidden="true"><use href="#fight"/></svg><span>日月广场对决<small>3D · 单人</small></span></a>
-   <a id="postcardPlay" href="postcard/"><svg aria-hidden="true"><use href="#postcardIcon"/></svg><span>冬日明信片<small>纪念票 · 存图</small></span></a>
-   <a id="studyPlay" href="study/"><svg aria-hidden="true"><use href="#studyIcon"/></svg><span>图书馆自习室<small>白噪音 · 打卡</small></span></a>
-   <a id="quizPlay" href="quiz/"><svg aria-hidden="true"><use href="#quizIcon"/></svg><span>曲园含金量<small>15题 · 段位证</small></span></a>
-  </nav>
- </main>
+ <div class="headline"><div><small>连发模式</small><h2>雪球派对</h2></div><svg class="side-arrow" aria-hidden="true"><use href="#arrow"/></svg></div>
+</a>
+</div>
+<div class="activity-head"><div class="zm-tabs" role="tablist" aria-label="按类别筛选"><button type="button" role="tab" aria-selected="true" data-cat="all" aria-controls="siteCatalog">全部玩法</button><button type="button" role="tab" aria-selected="false" data-cat="walk" aria-controls="siteCatalog">校园探索</button><button type="button" role="tab" aria-selected="false" data-cat="game" aria-controls="siteCatalog">互动游戏</button><button type="button" role="tab" aria-selected="false" data-cat="life" aria-controls="siteCatalog">校园生活</button></div><span id="modeCount" aria-live="polite"></span></div>
+<nav class="rail" id="siteCatalog" aria-label="更多玩法">
+<a id="third" data-cats="walk" href="campus/?v=7727ab04059a&amp;tp=1"><svg class="" aria-hidden="true"><use href="#skin"/></svg><span>第三人称<small>切换视角</small></span></a>
+<a id="truckRun" data-cats="walk,game" href="campus/?v=7727ab04059a&amp;tp=1&amp;truck=1"><svg class="" aria-hidden="true"><use href="#truck"/></svg><span>开大运<small>校园拉力赛</small></span></a>
+<a id="studyPlay" data-cats="life" href="study/"><svg class="" aria-hidden="true"><use href="#studyIcon"/></svg><span>图书馆自习<small>番茄钟 · 白噪音</small></span></a>
+<a id="postcardPlay" data-cats="life" href="postcard/"><svg class="" aria-hidden="true"><use href="#postcardIcon"/></svg><span>冬日明信片<small>纪念车票</small></span></a>
+<a id="photos" data-cats="walk,life" href="gallery/"><svg class="" aria-hidden="true"><use href="#album"/></svg><span>光影展<small>建筑影像</small></span></a>
+<a id="single" data-cats="game" href="snow/"><svg class="" aria-hidden="true"><use href="#flake"/></svg><span>雪球单发<small>自由瞄准</small></span></a>
+<a id="duelPlay" data-cats="game" href="duel/"><svg class="" aria-hidden="true"><use href="#fight"/></svg><span>日月广场对决<small>3D · 单人</small></span></a>
+<a id="earlyRun" data-cats="game" href="runner/"><svg class="" aria-hidden="true"><use href="#foot"/></svg><span>早八冲刺<small>西门起跑</small></span></a>
+<a id="quizPlay" data-cats="life,game" href="quiz/"><svg class="" aria-hidden="true"><use href="#quizIcon"/></svg><span>曲园含金量<small>15 题测验</small></span></a>
+<a id="dailyLuck" data-cats="life" href="fortune/"><svg class="" aria-hidden="true"><use href="#compass"/></svg><span>今日灵签<small>吃饭转盘</small></span></a>
+<a id="blockPlay" data-cats="walk" href="campus/?blocks=1"><svg class="" aria-hidden="true"><use href="#cube"/></svg><span>方块校园<small>方块漫游</small></span></a>
+<a id="story" data-cats="walk,life" href="campus/?story=1"><svg class="" aria-hidden="true"><use href="#bellIcon"/></svg><span>最后一次下课<small>校园短篇</small></span></a>
+</nav>
+</main>
  <footer>
   <div class="signature">
    <svg viewBox="0 0 82 32" aria-hidden="true"><circle cx="64" cy="10" r="8" fill="#cc432c" stroke="none"/><path d="M1 29h80M4 29V18l14-2m0 13V8L53 3v26m0-26 6 3v23m0-11h15v11M18 11l35-5M23 14v9m5-10v9m5-10v10m5-11v11m5-11v11m5-12v11M19 24l34-2M30 29v-5m10 5v-6"/></svg>
    <a href="#home" aria-label="芝麻冰 · 回到顶部"><b>芝麻冰</b></a><span>曲阜师范大学 · 日照校区</span>
   </div>
   <nav aria-label="作品">
-   <a href="runner/">早八跑酷</a>
-   <a href="fortune/">今日灵签</a>
-   <a href="gallery/">光影展</a>
-   <a href="campus/map.html">互动地图</a>
-   <a href="https://zhimabing-labs.pages.dev/" target="_blank" rel="noopener noreferrer">创意实验室 ↗</a>
-   <a href="#blocks">MC 下载</a>
+  <a href="#gallery">建筑图集</a>
+  <a href="#blocks">MC 下载</a>
    <a href="#bell">求生之路 2</a>
    <a href="#notes">创作手记</a>
    <a href="#credits">制作与来源</a>
@@ -153,7 +152,11 @@
  <p>在日月广场点「开始对战」，左右箭头可切换四个场地。按 A、D 移动，W 跳跃，J 普攻，Q、E 放技能。手机可一手移动、一手出招。暂停后可重开或返回官网。</p>
  <h3>校园漫游</h3>
  <p>用 W、A、S、D 行走，拖动画面环顾四周。手机上用左侧摇杆移动，在右侧滑动转向。点「换地点」可以跳到另一处。</p>
- <p>想换皮肤，选「第三人称」。想开车，选「开大运」。</p>
+ <p>选「第三人称」更换皮肤，打开「打卡」前往地标或拍纪念照。地图会更新同一浏览器里这个站点的打卡进度。</p>
+   <p>选「开大运」进入驾驶模式，点「计时赛」开始环校挑战。F 上下车，L 切换灯光，R 复原建筑。复原按钮里的数字是已拆建筑数。</p>
+   <h3>离线使用</h3>
+   <p id="offlineState" role="status">正在检查离线资源…</p>
+   <p>三维场景需要联网。自习记录和草稿保存在当前浏览器，换设备、换站点或清除网站数据后不会自动同步。</p>
  <h3>雪球派对</h3>
  <p>拖动瞄准，按住 F 或屏幕上的「扫射」连发。想慢慢瞄，选「雪球单发」。按 R 或点「复原」恢复场景。</p>
  <div class="links"><a href="#guide">校园导览</a><a href="#blocks">MC 63.5 地图下载</a><a href="#bell">求生之路 2 闭馆铃下载</a><a href="play/">完整下载页</a></div>

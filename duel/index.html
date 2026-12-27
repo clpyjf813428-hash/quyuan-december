@@ -175,6 +175,9 @@ nav button{display:flex;align-items:center;justify-content:center;border:1px sol
 body[data-prime] #controls{opacity:.02;pointer-events:none}
 body:not([data-mode=fight]) #controls{pointer-events:none}
 </style>
+<link rel="modulepreload" href="./app/three.mjs">
+<link rel="modulepreload" href="./app/loader.mjs">
+<link rel="preload" as="fetch" crossorigin href="./assets/meta.json">
 </head>
 <body data-mode="loading">
 <canvas id="stage" aria-label="日月广场三维对战，五条悟迎战宿傩"></canvas>
@@ -382,8 +385,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
       import('./app/loader.mjs'),
       import('./app/fit.mjs'),
       import('./app/motion.mjs'),
-      import('./app/shell.mjs'),
-      import('./app/campusScene.mjs'),
+      import('./app/shell.mjs?v=1226q1'),
+      import('./app/campusScene.mjs?v=1226q1'),
       import('./app/core.mjs'),
       import('./app/fx.mjs')
     ])

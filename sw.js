@@ -1,165 +1,150 @@
-/* Quyuan December — Safe, Storage-Friendly Service Worker */
-const CACHE_PREFIX = 'quyuan-shell-';
-const CACHE_NAME = 'quyuan-shell-v1';
-const MAX_CACHE_BYTES = 1536 * 1024; // 1.5 MiB hard ceiling (strictly < 2 MiB)
-
-const PRECACHE_PATHS = [
-  './',
-  './manifest.webmanifest',
-  './mark.svg',
-  './studio.css',
-  './places.js',
-  './campus/map.html',
-  './campus/campus.svg',
+/* Compact campus shell. Regenerate the file list with workflow/update_shell.py. */
+// BEGIN generated shell
+const REVISION = 'eea056ea7ff7e98a';
+const PRECACHE = [
+  "./",
+  "assets/arcade-e_recess-sm.webp",
+  "assets/central-c_blue-sm.webp",
+  "assets/central-c_blue.webp",
+  "assets/central-c_plaza-sm.webp",
+  "assets/central-c_plaza.webp",
+  "assets/central-c_slots-sm.webp",
+  "assets/east-dusk-sm.webp",
+  "assets/east-dusk.webp",
+  "assets/east-garden-sm.webp",
+  "assets/flurries.svg",
+  "assets/library-lib_east-sm.webp",
+  "assets/library-lib_east.webp",
+  "assets/library-lib_steps-sm.webp",
+  "assets/plaza-pixel.png",
+  "assets/quyuan.woff2",
+  "assets/s-aerial-sm.webp",
+  "assets/s-dusk.webp",
+  "assets/s-roof-sm.webp",
+  "assets/snowball.webp",
+  "assets/volley.webp",
+  "campus/campus.svg",
+  "campus/map.html",
+  "campus/mark.svg",
+  "manifest.webmanifest",
+  "mark.svg",
+  "places.js",
+  "studio.css?v=1226q2",
+  "studio.js?v=1226q2",
+  "study/"
 ];
-
-// Never cache heavy 3D geometry, media streams, archives, HDRs, or large 3D engine bundles.
-const SKIP_EXT_RE = /\.(?:bin|glb|gltf|mp4|webm|mov|m4v|mp3|wav|ogg|m4a|zip|tar|gz|7z|hdr|exr|ktx2|wasm)$/i;
-const SKIP_BUNDLE_RE = /(?:^|\/)(?:walk|snow-game)-[a-z0-9_-]+\.js$/i;
-const STATIC_SHELL_RE = /\.(?:css|svg|js|mjs|webp|png|woff2|json|webmanifest)$/i;
-
-function isCacheableResponse(response) {
-  if (!response || !response.ok || response.status !== 200 || response.type !== 'basic') {
-    return false;
-  }
-  const cc = response.headers.get('cache-control') || '';
-  if (/\bno-store\b/i.test(cc)) return false;
-  const lenHeader = response.headers.get('content-length');
-  if (lenHeader !== null) {
-    const len = Number(lenHeader);
-    if (!Number.isFinite(len) || len > MAX_CACHE_BYTES) return false;
-  }
+// END generated shell
+const ROOT = new URL(self.registration.scope);
+const PREFIX = 'quyuan-shell:' + ROOT.pathname + ':';
+const CACHE = PREFIX + REVISION;
+const LIMIT = 1536 * 1024;
+const ABS = rel => new URL(rel, ROOT).href;
+const BOOT = new Set(PRECACHE.map(ABS));
+const HOME = ABS('./');
+const MAP = ABS('campus/map.html');
+const SKIP = /\.(?:bin|glb|gltf|mp4|webm|mov|m4v|mp3|wav|ogg|m4a|zip|tar|gz|7z|hdr|exr|ktx2|wasm)$/i;
+const SHELL_FILE = /\.(?:css|svg|js|mjs|webp|png|woff2|json|webmanifest)$/i;
+const ENGINE = /(?:^|\/)(?:walk|snow-game)-[a-z0-9_-]+\.js$/i;
+const nonInteractive = /^(?:campus|walk|duel|snow|winter|lite)(?:\/|$)/;
+function keyOf(url) {
+  const path = url.pathname.slice(ROOT.pathname.length);
+  if (path === '' || path === 'index.html') return HOME;
+  if (path === 'campus/map' || path === 'campus/map.html') return MAP;
+  if (path === 'study/index.html') return ABS('study/');
+  // Query parameters configure the local UI, not the HTML body.
+  if (/^(?:study|runner|fortune|postcard|gallery|quiz|arcade|play)\/$/.test(path)) return ABS(path);
+  return url.href;
+}
+function eligible(res) {
+  return res && res.status === 200 && res.type === 'basic' &&
+    !/\b(?:no-store|private)\b/i.test(res.headers.get('cache-control') || '') &&
+    Number(res.headers.get('content-length') || '0') <= LIMIT;
+}
+async function put(cache, key, response) {
+  if (!eligible(response)) return false;
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength > LIMIT) return false;
+  // A clean navigation response avoids replaying a Pages redirect in offline mode.
+  const headers = new Headers(response.headers);
+  for (const h of ['content-encoding','transfer-encoding','content-length','vary']) headers.delete(h);
+  await cache.put(key, new Response(bytes,{status:200,headers}));
   return true;
 }
-
-async function safeCachePut(cache, request, response) {
-  if (!isCacheableResponse(response)) return;
-  try {
-    const clone = response.clone();
-    // Guard against chunked/compressed responses lacking Content-Length.
-    if (response.headers.get('content-length') === null) {
-      const buf = await clone.clone().arrayBuffer();
-      if (buf.byteLength > MAX_CACHE_BYTES) return;
+self.addEventListener('install', event=>{
+  event.waitUntil((async()=>{
+    const cache = await caches.open(CACHE);
+    const queue = [...BOOT];
+    // Only activate a complete shell. Leave the previous working version intact on failure.
+    async function batch() {
+      while (queue.length) {
+        const key = queue.shift();
+        const res = await fetch(key,{cache:'no-cache',credentials:'same-origin'});
+        if (keyOf(new URL(res.url)) !== key || !(await put(cache,key,res))) throw new Error('无法缓存 '+key);
+      }
     }
-    await cache.put(request, clone);
-  } catch {
-    // Ignore QuotaExceededError or transient cache write errors.
-  }
-}
-
-function isNavigationOrHtml(request, url) {
-  if (request.mode === 'navigate') return true;
-  const accept = request.headers.get('accept') || '';
-  if (accept.includes('text/html')) return true;
-  return url.pathname.endsWith('/') || /\.html?$/i.test(url.pathname);
-}
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      const base = self.registration.scope;
-      await Promise.allSettled(
-        PRECACHE_PATHS.map(async (rel) => {
-          const url = new URL(rel, base).href;
-          const res = await fetch(url, { cache: 'no-cache' });
-          await safeCachePut(cache, new Request(url), res);
-        })
-      );
-    }).then(() => self.skipWaiting())
-  );
+    await Promise.all(Array.from({length:4},batch));
+    await self.skipWaiting();
+  })());
 });
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      )
-    ).then(() => self.clients.claim())
-  );
+self.addEventListener('activate',event=>{
+  event.waitUntil((async()=>{
+    const keys = await caches.keys();
+    for (const k of keys) {
+      if ((k.startsWith(PREFIX) && k !== CACHE) || (k === 'quyuan-shell-v1' && (ROOT.pathname==='/'||ROOT.pathname==='/quyuan-december/'))) await caches.delete(k);
+    }
+    await self.clients.claim();
+  })());
 });
-
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
-});
-
-self.addEventListener('fetch', (event) => {
-  const { request } = event;
-
-  // Only intercept GET same-origin HTTP(S) non-Range requests.
-  if (request.method !== 'GET') return;
-  if (request.headers.has('range')) return;
-
-  let url;
-  try {
-    url = new URL(request.url);
-  } catch {
-    return;
-  }
-
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
-  if (url.origin !== self.location.origin) return;
-
-  // Bypass Service Worker completely for large 3D/media binaries and engine bundles.
-  if (SKIP_EXT_RE.test(url.pathname) || SKIP_BUNDLE_RE.test(url.pathname)) {
-    return;
-  }
-
-  // Strategy 1: HTML / Navigation -> Network-First with cache fallback.
-  if (isNavigationOrHtml(request, url)) {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE_NAME);
+self.addEventListener('message',event=>{
+  if(event.data?.type==='SKIP_WAITING')event.waitUntil(self.skipWaiting());
+  if(event.data?.type==='SHELL_STATUS' && event.ports[0]) {
+    event.waitUntil((async()=>{
+      let ready=false;
       try {
-        const netRes = await fetch(request);
-        if (isCacheableResponse(netRes)) {
-          event.waitUntil(safeCachePut(cache, request, netRes.clone()));
-        }
-        return netRes;
-      } catch {
-        const exact = await cache.match(request);
-        if (exact) return exact;
-        const loose = await cache.match(request, { ignoreSearch: true });
-        if (loose) return loose;
-        const home = await cache.match(new URL('./', self.registration.scope).href);
-        if (home) return home;
-        return new Response(
-          '<!doctype html><meta charset="utf-8"><title>离线模式 · 曲园十二月</title>' +
-          '<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#11272e;color:#f8f3e8;font:16px/1.6 sans-serif;text-align:center;padding:24px">' +
-          '<div><h1 style="margin:0 0 8px;font-size:22px;color:#ffda91">曲园十二月 · 当前处于离线状态</h1>' +
-          '<p style="margin:0;opacity:.85">请检查网络连接后刷新，3D 校园场景需要联网加载。</p></div></body>',
-          { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-        );
-      }
-    })());
-    return;
-  }
-
-  // Strategy 2: Small static shell assets -> Stale-While-Revalidate.
-  if (STATIC_SHELL_RE.test(url.pathname)) {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(request);
-      const networkPromise = fetch(request)
-        .then(async (netRes) => {
-          if (isCacheableResponse(netRes)) {
-            await safeCachePut(cache, request, netRes.clone());
-          }
-          return netRes;
-        })
-        .catch(() => null);
-
-      if (cached) {
-        event.waitUntil(networkPromise);
-        return cached;
-      }
-
-      const fresh = await networkPromise;
-      if (fresh) return fresh;
-      return new Response('', { status: 504, statusText: 'Gateway Timeout' });
+        const cache=await caches.open(CACHE);
+        const keys=new Set((await cache.keys()).map(req=>req.url));
+        ready=Array.from(BOOT).every(k=>keys.has(k));
+      } catch {}
+      event.ports[0].postMessage({ready});
     })());
   }
+});
+function offline() {
+  const href = HOME.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+  return new Response('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>暂时离线 · 曲园十二月</title>'+
+   '<style>*{box-sizing:border-box}body{margin:0;color:#153b40;background:#f6f4ec;min-height:100svh;display:grid;place-items:center;padding:24px;font:16px/1.8 system-ui,sans-serif}main{max-width:30em}b{color:#a63820}h1{line-height:1.3}a{display:inline-block;padding:8px 15px;background:#155653;color:white;border-radius:20px;margin:6px 8px 0 0;text-decoration:none}</style>'+
+   '<main><b>曲园十二月　／　芝麻冰</b><h1>这个页面需要联网</h1><p>当前处于离线状态。校园地图和自习室可以继续使用，联网后再打开三维场景或其他未缓存的页面。</p>'+
+   '<a href="'+href+'">回到首页</a><a href="'+href+'campus/map.html">校园地图</a><a href="'+href+'study/">自习室</a><a href="">重试</a></main></html>',
+   {status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+}
+self.addEventListener('fetch',event=>{
+  const req = event.request;
+  if(req.method!=='GET' || req.headers.has('range'))return;
+  const url = new URL(req.url);
+  if(url.origin!==ROOT.origin || !url.pathname.startsWith(ROOT.pathname) || SKIP.test(url.pathname) || ENGINE.test(url.pathname))return;
+  const nav=req.mode==='navigate', key=keyOf(url), pinned=BOOT.has(key);
+  const local=url.pathname.slice(ROOT.pathname.length);
+  if(!nav && !pinned && !SHELL_FILE.test(url.pathname))return;
+  const mayStore = pinned || (!nonInteractive.test(local) && (nav || SHELL_FILE.test(local)) &&
+    !url.search && !/^(?:docs|workflow|build)\//.test(local));
+  event.respondWith((async()=>{
+    let cache;
+    try {cache=await caches.open(CACHE);} catch {}
+    if(cache && pinned && !nav && req.cache!=='reload' && req.cache!=='no-cache'){
+      const hit=await cache.match(key).catch(()=>null);
+      if(hit)return hit;
+    }
+    try {
+      const res=await fetch(req);
+      if(cache && mayStore && eligible(res) && keyOf(new URL(res.url))===key){
+        const save=put(cache,key,res.clone()).catch(()=>false);
+        event.waitUntil(save);
+      }
+      return res;
+    } catch {
+      const hit=cache && mayStore && await cache.match(key).catch(()=>null);
+      if(hit)return hit;
+      return nav ? offline() : new Response('',{status:504});
+    }
+  })());
 });
